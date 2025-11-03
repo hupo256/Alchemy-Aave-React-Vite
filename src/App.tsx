@@ -1,7 +1,7 @@
-import { WagmiProvider } from "./providers/WagmiProvider";
-import { WalletConnect } from "./components/WalletConnect";
-import { AccountInfo } from "./components/AccountInfo";
-import { AaveDeposit } from "./components/AaveDeposit";
+import { WagmiProvider } from './providers/WagmiProvider'
+import { WalletConnect } from './components/WalletConnect'
+import { AccountInfo } from './components/AccountInfo'
+import { AaveDeposit } from './components/AaveDeposit'
 
 function App() {
   return (
@@ -29,7 +29,7 @@ function App() {
         </div>
       </div>
     </WagmiProvider>
-  );
+  )
 }
 
-export default App;
+export default App

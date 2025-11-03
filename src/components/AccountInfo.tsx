@@ -1,18 +1,47 @@
 import { useAccount } from 'wagmi'
 import { useState, useEffect, useCallback } from 'react'
 import { createAASmartAccount } from '@/lib/aa'
+import { getBalance } from '@/lib/balance'
 import type { Address } from 'viem'
 
+function formatEth(balance: bigint | null) {
+  if (balance == null) return '--'
+  return `${Number(balance) / 1e18} ETH`
+}
+
 export function AccountInfo() {
-  const { address: eoaAddress, isConnected } = useAccount()
+  const { address: eoaAddress, isConnected, connector } = useAccount()
   const [smartAccountAddress, setSmartAccountAddress] =
     useState<Address | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [eoaBalance, setEoaBalance] = useState<bigint | null>(null)
+  const [aaBalance, setAaBalance] = useState<bigint | null>(null)
+
+  // 查询 EOA 余额
+  useEffect(() => {
+    if (!eoaAddress) {
+      setEoaBalance(null)
+      return
+    }
+    getBalance(eoaAddress)
+      .then(setEoaBalance)
+      .catch(() => setEoaBalance(null))
+  }, [eoaAddress])
+
+  // 查询 AA 余额
+  useEffect(() => {
+    if (!smartAccountAddress) {
+      setAaBalance(null)
+      return
+    }
+    getBalance(smartAccountAddress)
+      .then(setAaBalance)
+      .catch(() => setAaBalance(null))
+  }, [smartAccountAddress])
 
   const initSmartAccount = useCallback(async () => {
     if (!eoaAddress) return
-
     setIsLoading(true)
     setError(null)
     try {
@@ -43,49 +72,69 @@ export function AccountInfo() {
   }
 
   return (
-    <div className="bg-white rounded-lg shadow-md p-6">
-      <h2 className="text-lg font-semibold text-gray-800 mb-4">
-        Smart Account (AA)
-      </h2>
-
-      {isLoading && (
-        <div className="text-gray-600">
-          <div className="animate-pulse">正在初始化智能账户...</div>
-        </div>
-      )}
-
-      {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-          <p className="text-red-800 text-sm font-semibold">错误：</p>
-          <p className="text-red-700 text-sm mt-1 break-words">{error}</p>
-          <div className="mt-3 text-xs text-red-600">
-            <p className="font-semibold mb-1">可能的原因：</p>
-            <ul className="list-disc list-inside space-y-1">
-              <li>检查 .env 文件中的 VITE_ALCHEMY_API_KEY 是否正确</li>
-              <li>确保 API key 有访问 Sepolia 网络的权限</li>
-              <li>查看浏览器控制台获取详细错误信息</li>
-            </ul>
+    <div className="bg-white rounded-xl shadow-lg p-8 flex flex-col md:flex-row gap-8 items-start md:items-center">
+      <div className="flex-1 min-w-0">
+        <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center gap-2">
+          <span className="inline-block w-2 h-2 rounded-full bg-green-400 animate-pulse" />
+          钱包信息
+        </h2>
+        <div className="mb-4">
+          <div className="text-xs text-gray-500 mb-1">EOA 地址</div>
+          <div className="text-base font-mono break-all bg-gray-50 p-3 rounded border border-gray-100">
+            {eoaAddress}
+          </div>
+          <div className="text-xs text-gray-400 mt-1">
+            类型：外部拥有账户（Externally Owned Account）
+            <br />
+            连接方式：{connector?.name || '未知'}
+          </div>
+          <div className="text-xs text-gray-500 mt-2">EOA 余额</div>
+          <div className="text-base font-mono bg-gray-100 rounded p-2">
+            {formatEth(eoaBalance)}
           </div>
         </div>
-      )}
-
-      {smartAccountAddress && (
-        <div className="space-y-3">
-          <div>
-            <p className="text-sm text-gray-500 mb-1">SimpleAccount 地址</p>
-            <p className="text-sm font-mono break-all bg-gray-50 p-3 rounded">
-              {smartAccountAddress}
-            </p>
-          </div>
-          <div className="text-xs text-gray-500 bg-blue-50 p-3 rounded">
-            <p className="font-semibold mb-1">ℹ️ 注意：</p>
-            <p>
-              这是你的反事实智能账户地址。它将在首次交易时部署。确保它有足够的
-              ETH 支付 gas 费用（或使用 paymaster）。
-            </p>
-          </div>
+        <div>
+          <div className="text-xs text-gray-500 mb-1">AA 智能账户地址</div>
+          {isLoading ? (
+            <div className="text-gray-600 animate-pulse">
+              正在初始化智能账户...
+            </div>
+          ) : error ? (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-red-700 text-xs">
+              {error}
+            </div>
+          ) : smartAccountAddress ? (
+            <div>
+              <div className="text-base font-mono break-all bg-blue-50 p-3 rounded border border-blue-100">
+                {smartAccountAddress}
+              </div>
+              <div className="text-xs text-gray-400 mt-1">
+                类型：SimpleAccount（智能合约钱包）
+              </div>
+              <div className="text-xs text-gray-500 mt-2">AA 余额</div>
+              <div className="text-base font-mono bg-blue-100 rounded p-2">
+                {formatEth(aaBalance)}
+              </div>
+            </div>
+          ) : null}
         </div>
-      )}
+      </div>
+      <div className="flex-1 min-w-0 bg-gradient-to-br from-blue-50 to-indigo-100 rounded-lg p-6 text-xs text-gray-700 border border-blue-100">
+        <div className="font-semibold mb-2 text-blue-700">账户说明</div>
+        <ul className="list-disc list-inside space-y-1">
+          <li>EOA（外部拥有账户）是你钱包的原生地址，由私钥控制。</li>
+          <li>
+            AA（Account Abstraction）智能账户是基于 EOA
+            派生的合约钱包，支持更灵活的操作。
+          </li>
+          <li>
+            AA 地址为预部署（counterfactual），首次发起交易时才会真正部署。
+          </li>
+          <li>
+            发起交易前请确保 AA 账户有足够 ETH 支付 gas，或配置 paymaster。
+          </li>
+        </ul>
+      </div>
     </div>
   )
 }

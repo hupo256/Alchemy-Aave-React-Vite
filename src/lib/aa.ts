@@ -1,22 +1,11 @@
 import { type Address, type Hash } from 'viem'
 import { privateKeyToAccount } from 'viem/accounts'
-import { sepolia } from 'viem/chains'
-import { LocalAccountSigner } from '@alchemy/aa-core'
+import { LocalAccountSigner, sepolia } from '@alchemy/aa-core'
 import { createModularAccountAlchemyClient } from '@alchemy/aa-alchemy'
 import { ALCHEMY_API_KEY } from '@/config/constants'
 
-// 配置带有 Alchemy RPC 的 Sepolia chain
-const sepoliaWithRpc = {
-  ...sepolia,
-  rpcUrls: {
-    default: {
-      http: [`https://eth-sepolia.g.alchemy.com/v2/${ALCHEMY_API_KEY}`],
-    },
-    public: {
-      http: [`https://eth-sepolia.g.alchemy.com/v2/${ALCHEMY_API_KEY}`],
-    },
-  },
-}
+// Use Alchemy-provided Sepolia chain
+// const sepoliaWithRpc is removed
 
 export async function createAASmartAccount(
   _ownerAddress: Address,
@@ -43,7 +32,7 @@ export async function createAASmartAccount(
     // Create Modular Account client with Alchemy
     const client = await createModularAccountAlchemyClient({
       apiKey: ALCHEMY_API_KEY,
-      chain: sepoliaWithRpc,
+      chain: sepolia,
       signer,
     })
 
