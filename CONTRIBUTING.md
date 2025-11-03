@@ -1,56 +1,56 @@
-# Contributing to SimpleAccount + Aave V3 Supertransaction
+# 为 SimpleAccount + Aave V3 超级交易做贡献
 
-Thank you for your interest in contributing!
+感谢你有兴趣为本项目做贡献！
 
-## Getting Started
+## 开始贡献
 
-1. Fork the repository
-2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/aAccount.git`
-3. Create a branch: `git checkout -b feature/your-feature-name`
-4. Make your changes
-5. Test your changes thoroughly
-6. Commit: `git commit -m "Add your feature"`
-7. Push: `git push origin feature/your-feature-name`
-8. Create a Pull Request
+1. Fork 本仓库
+2. 克隆你的 fork：`git clone https://github.com/YOUR_USERNAME/aAccount.git`
+3. 创建分支：`git checkout -b feature/your-feature-name`
+4. 进行修改
+5. 彻底测试你的修改
+6. 提交：`git commit -m "Add your feature"`
+7. 推送：`git push origin feature/your-feature-name`
+8. 创建 Pull Request
 
-## Development Guidelines
+## 开发指南
 
-### Code Style
+### 代码风格
 
-- Use TypeScript for type safety
-- Follow the existing code structure
-- Use meaningful variable and function names
-- Add comments for complex logic
-- Keep functions small and focused
+- 使用 TypeScript 确保类型安全
+- 遵循现有代码结构
+- 使用有意义的变量和函数名
+- 为复杂逻辑添加注释
+- 保持函数简洁专注
 
-### Testing
+### 测试
 
-- Test all changes locally before submitting
-- Ensure the app builds without errors: `npm run build`
-- Test on Sepolia testnet
-- Document any new dependencies
+- 在提交前在本地测试所有更改
+- 确保应用构建无错误：`npm run build`
+- 在 Sepolia 测试网上测试
+- 记录任何新的依赖项
 
-### Commit Messages
+### 提交信息
 
-- Use clear, descriptive commit messages
-- Start with a verb (Add, Fix, Update, etc.)
-- Keep the first line under 50 characters
-- Add details in the body if needed
+- 使用清晰、描述性的提交信息
+- 以动词开头（添加、修复、更新等）
+- 保持第一行少于 50 个字符
+- 如有需要在正文中添加详细信息
 
-## Pull Request Process
+## Pull Request 流程
 
-1. Update the README.md with details of changes if needed
-2. Update the CHANGELOG.md with your changes
-3. Ensure all tests pass and the build succeeds
-4. Request review from maintainers
+1. 如有需要，更新 README.md 以说明更改详情
+2. 在 CHANGELOG.md 中更新你的更改
+3. 确保所有测试通过且构建成功
+4. 请求维护者审核
 
-## Code of Conduct
+## 行为准则
 
-- Be respectful and inclusive
-- Provide constructive feedback
-- Focus on the code, not the person
-- Help others learn and grow
+- 尊重和包容
+- 提供建设性反馈
+- 关注代码本身，而非个人
+- 帮助他人学习和成长
 
-## Questions?
+## 有疑问？
 
-Feel free to open an issue for any questions or discussions!
+欢迎随时开 issue 提出任何问题或讨论！

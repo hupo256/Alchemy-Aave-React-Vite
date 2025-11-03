@@ -124,14 +124,14 @@ export function AaveDeposit() {
         )}
 
         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-sm">
-          <p className="font-semibold text-yellow-800 mb-2">📝 How it works:</p>
+          <p className="font-semibold text-yellow-800 mb-2">📝 工作原理：</p>
           <ol className="list-decimal list-inside space-y-1 text-yellow-700">
-            <li>Approve Aave Pool to spend USDC</li>
-            <li>Deposit USDC to Aave V3 Pool</li>
-            <li>Both actions bundled in a single UserOperation</li>
+            <li>授权 Aave 资金池使用 USDC</li>
+            <li>将 USDC 存入 Aave V3 资金池</li>
+            <li>两个操作打包在单个 UserOperation 中</li>
           </ol>
           <p className="mt-2 text-xs text-yellow-600">
-            Make sure your smart account has USDC tokens on Sepolia testnet!
+            确保你的智能账户在 Sepolia 测试网上有 USDC 代币！
           </p>
         </div>
       </div>

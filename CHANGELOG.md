@@ -1,24 +1,24 @@
-# Changelog
+# 更新日志
 
-All notable changes to this project will be documented in this file.
+本文件记录此项目的所有重要更改。
 
 ## [1.0.0] - 2025-11-03
 
-### Added
+### 新增
 
-- Initial release
-- SimpleAccount integration with Alchemy AA SDK
-- Pimlico bundler support
-- Aave V3 deposit functionality
-- Supertransaction support (approve + deposit)
-- React + TypeScript frontend
-- Wagmi + Viem integration
-- Sepolia testnet configuration
+- 首次发布
+- SimpleAccount 与 Alchemy AA SDK 集成
+- Pimlico 打包器支持
+- Aave V3 存款功能
+- 超级交易支持（授权 + 存款）
+- React + TypeScript 前端
+- Wagmi + Viem 集成
+- Sepolia 测试网配置
 
-### Features
+### 功能特性
 
-- Connect EOA wallet (MetaMask, etc.)
-- Display smart account address
-- Deposit USDC to Aave V3 in a single UserOperation
-- Transaction status tracking
-- Responsive UI with Tailwind CSS
+- 连接 EOA 钱包（MetaMask 等）
+- 显示智能账户地址
+- 在单个 UserOperation 中将 USDC 存入 Aave V3
+- 交易状态跟踪
+- 使用 Tailwind CSS 的响应式 UI

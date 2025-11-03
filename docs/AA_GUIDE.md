@@ -1,57 +1,57 @@
-# Account Abstraction Guide
+# 账户抽象指南
 
-## What is Account Abstraction (AA)?
+## 什么是账户抽象（AA）？
 
-Account Abstraction (ERC-4337) allows users to use smart contract wallets instead of traditional Externally Owned Accounts (EOAs). This enables:
+账户抽象（ERC-4337）允许用户使用智能合约钱包代替传统的外部拥有账户（EOA）。这实现了：
 
-- **Gasless transactions** (with paymasters)
-- **Batch transactions** (multiple operations in one)
-- **Social recovery** (recover account without seed phrase)
-- **Custom validation logic** (e.g., multi-sig, session keys)
+- **无 Gas 交易**（使用 paymaster）
+- **批量交易**（在一次交易中执行多个操作）
+- **社交恢复**（无需助记词即可恢复账户）
+- **自定义验证逻辑**（例如多签、会话密钥）
 
-## Architecture Overview
+## 架构概览
 
 ```
 ┌──────────────┐
-│  EOA Owner   │ (Your MetaMask wallet)
+│  EOA 所有者  │（你的 MetaMask 钱包）
 └──────┬───────┘
-       │ owns
+       │ 拥有
        ↓
 ┌──────────────────┐
-│ Smart Account    │ (SimpleAccount contract)
-│ (Counterfactual) │ - Not deployed initially
-└──────┬───────────┘ - Deployed on first transaction
+│   智能账户       │（SimpleAccount 合约）
+│   (反事实)       │ - 初始时未部署
+└──────┬───────────┘ - 在首次交易时部署
        │
-       ↓ signs UserOperation
+       ↓ 签署 UserOperation
 ┌──────────────────┐
-│   Bundler        │ (Pimlico)
-│                  │ - Batches UserOps
-└──────┬───────────┘ - Sends to EntryPoint
-       │
-       ↓
-┌──────────────────┐
-│   EntryPoint     │ (ERC-4337 contract)
-│   0x5FF1...2789  │ - Validates UserOp
-└──────┬───────────┘ - Executes calls
+│     打包器       │（Pimlico）
+│                  │ - 批量打包 UserOps
+└──────┬───────────┘ - 发送到 EntryPoint
        │
        ↓
 ┌──────────────────┐
-│  Target Contract │ (Aave, Uniswap, etc.)
+│   EntryPoint     │（ERC-4337 合约）
+│   0x5FF1...2789  │ - 验证 UserOp
+└──────┬───────────┘ - 执行调用
+       │
+       ↓
+┌──────────────────┐
+│    目标合约      │（Aave、Uniswap 等）
 └──────────────────┘
 ```
 
-## Key Concepts
+## 关键概念
 
-### 1. Smart Account (SimpleAccount)
+### 1. 智能账户（SimpleAccount）
 
-A smart contract wallet that:
+一个智能合约钱包，具有以下特点：
 
-- Is controlled by an EOA owner
-- Can execute arbitrary transactions
-- Uses counterfactual deployment (address known before deployment)
-- Implements ERC-4337 interface
+- 由 EOA 所有者控制
+- 可以执行任意交易
+- 使用反事实部署（部署前地址已知）
+- 实现 ERC-4337 接口
 
-**In this project:**
+**在本项目中：**
 
 ```typescript
 const smartAccount = await createAASmartAccount(eoaAddress)
@@ -60,60 +60,60 @@ const scaAddress = await smartAccount.getAddress()
 
 ### 2. UserOperation
 
-Similar to a transaction, but for smart accounts:
+类似于交易，但专用于智能账户：
 
 ```typescript
 interface UserOperation {
-  sender: Address // Smart account address
-  nonce: bigint // Prevents replay attacks
-  initCode: `0x${string}` // Code to deploy account (if needed)
-  callData: `0x${string}` // Actual transaction data
-  callGasLimit: bigint // Gas for execution
+  sender: Address // 智能账户地址
+  nonce: bigint // 防止重放攻击
+  initCode: `0x${string}` // 部署账户的代码（如需要）
+  callData: `0x${string}` // 实际交易数据
+  callGasLimit: bigint // 执行的 Gas 限制
   verificationGasLimit: bigint
   preVerificationGas: bigint
   maxFeePerGas: bigint
   maxPriorityFeePerGas: bigint
-  paymasterAndData: `0x${string}` // Paymaster info
-  signature: `0x${string}` // Owner's signature
+  paymasterAndData: `0x${string}` // Paymaster 信息
+  signature: `0x${string}` // 所有者签名
 }
 ```
 
-### 3. Bundler
+### 3. 打包器
 
-A service that:
+一个服务，负责：
 
-- Collects UserOperations from multiple users
-- Bundles them into a single transaction
-- Sends to EntryPoint contract
+- 从多个用户收集 UserOperation
+- 将它们打包成单笔交易
+- 发送到 EntryPoint 合约
 
-**In this project:** Pimlico bundler
+**在本项目中：** Pimlico 打包器
 
 ### 4. EntryPoint
 
-The main ERC-4337 contract that:
+主要的 ERC-4337 合约，负责：
 
-- Validates UserOperations
-- Executes the calls
-- Handles gas payments
+- 验证 UserOperation
+- 执行调用
+- 处理 gas 支付
 
-**Address:** `0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789`
+**地址：** `0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789`
 
-## How It Works in This Project
+## 在本项目中的工作原理
 
-### 1. Create Smart Account
+### 1. 创建智能账户
 
 ```typescript
 // src/lib/aa.ts
 const account = await createLightAccount({
   transport: http(RPC_URL),
   chain: sepolia,
-  signer: owner, // Your EOA
+  signer: owner, // 你的 EOA
 })
 ```
 
-This creates a **LightAccount** (Alchemy's SimpleAccount implementation).
+这将创建一个 **LightAccount**（Alchemy 的 SimpleAccount 实现）。
 
-### 2. Build Transaction Calls
+### 2. 构建交易调用
 
 ```typescript
 // src/lib/aave.ts
@@ -139,23 +139,23 @@ const calls = [
 ]
 ```
 
-### 3. Send UserOperation
+### 3. 发送 UserOperation
 
 ```typescript
 // src/lib/aa.ts
 const userOpHash = await smartAccountClient.sendUserOperation({
-  uo: calls, // Batch of calls
+  uo: calls, // 批量调用
 })
 ```
 
-This:
+这将：
 
-1. Creates a UserOperation with all calls
-2. Signs with EOA
-3. Sends to Pimlico bundler
-4. Returns UserOperation hash
+1. 使用所有调用创建 UserOperation
+2. 用 EOA 签名
+3. 发送到 Pimlico 打包器
+4. 返回 UserOperation 哈希
 
-### 4. Wait for Transaction
+### 4. 等待交易
 
 ```typescript
 const txHash = await smartAccountClient.waitForUserOperationTransaction({
@@ -163,134 +163,134 @@ const txHash = await smartAccountClient.waitForUserOperationTransaction({
 })
 ```
 
-This polls the bundler until the UserOp is included in a block.
+这将轮询打包器，直到 UserOp 被打包进区块。
 
-## Supertransaction Flow
+## 超级交易流程
 
-**Traditional flow (2 transactions):**
-
-```
-1. User approves USDC → Wait for confirmation
-2. User deposits to Aave → Wait for confirmation
-```
-
-**AA flow (1 UserOperation):**
+**传统流程（2 笔交易）：**
 
 ```
-1. User signs one UserOperation with both calls
-   ├─ Approve USDC
-   └─ Deposit to Aave
-   Both executed atomically!
+1. 用户授权 USDC → 等待确认
+2. 用户存款到 Aave → 等待确认
 ```
 
-## Benefits of This Approach
-
-1. **Better UX**: One signature instead of two
-2. **Atomic**: Either both succeed or both fail
-3. **Gas efficient**: One UserOp overhead instead of two transactions
-4. **Future-proof**: Can add paymaster for gasless transactions
-
-## Code Flow
+**AA 流程（1 个 UserOperation）：**
 
 ```
-User clicks "Deposit"
+1. 用户签署一个包含两个调用的 UserOperation
+   ├─ 授权 USDC
+   └─ 存款到 Aave
+   两者原子化执行！
+```
+
+## 这种方法的优势
+
+1. **更好的用户体验**：一次签名而非两次
+2. **原子性**：要么都成功，要么都失败
+3. **Gas 高效**：一个 UserOp 开销而非两笔交易
+4. **面向未来**：可以添加 paymaster 实现无 gas 交易
+
+## 代码流程
+
+```
+用户点击"存款"
         ↓
 createAaveDepositSupertransaction()
-├─ Creates approve call
-└─ Creates deposit call
+├─ 创建授权调用
+└─ 创建存款调用
         ↓
 sendUserOperation(smartAccount, calls)
-├─ Builds UserOperation
-├─ Signs with EOA
-└─ Sends to Pimlico
+├─ 构建 UserOperation
+├─ 用 EOA 签名
+└─ 发送到 Pimlico
         ↓
 waitForUserOperation(smartAccount, userOpHash)
-├─ Polls bundler
-└─ Returns transaction hash
+├─ 轮询打包器
+└─ 返回交易哈希
         ↓
-Transaction confirmed!
+交易确认！
 ```
 
-## Gas & Fees
+## Gas 和费用
 
-### Who Pays Gas?
+### 谁支付 Gas？
 
-In this project: **Smart account pays gas** (needs ETH)
+在本项目中：**智能账户支付 gas**（需要 ETH）
 
-Options:
+选项：
 
-1. **Self-funded**: Smart account has ETH
-2. **Paymaster**: Third party pays gas (not implemented here)
+1. **自筹资金**：智能账户拥有 ETH
+2. **Paymaster**：第三方支付 gas（此处未实现）
 
-### Gas Calculation
+### Gas 计算
 
 ```typescript
 totalGas = callGasLimit + verificationGasLimit + preVerificationGas
 cost = totalGas * maxFeePerGas
 ```
 
-## Counterfactual Deployment
+## 反事实部署
 
-Your smart account address is **deterministic**:
+你的智能账户地址是**确定性的**：
 
-- Address is computed from: Factory + Owner + Salt
-- Address exists before deployment
-- Deployed automatically on first transaction
+- 地址由以下计算：工厂 + 所有者 + Salt
+- 部署前地址就已存在
+- 在首次交易时自动部署
 
 ```typescript
-// Address is known immediately
+// 地址立即可知
 const address = await smartAccount.getAddress()
 
-// But contract doesn't exist yet on-chain
-// It will be deployed when you send first UserOp
+// 但合约在链上尚不存在
+// 它将在你发送首个 UserOp 时部署
 ```
 
-## Security Considerations
+## 安全考量
 
-1. **Owner Security**: EOA owner controls the smart account
-2. **Signature Validation**: EntryPoint validates EOA signature
-3. **Replay Protection**: Nonce prevents replay attacks
-4. **Gas Limits**: Prevents DoS attacks
+1. **所有者安全**：EOA 所有者控制智能账户
+2. **签名验证**：EntryPoint 验证 EOA 签名
+3. **重放保护**：Nonce 防止重放攻击
+4. **Gas 限制**：防止 DoS 攻击
 
-## Advanced Features (Not Implemented)
+## 高级功能（未实现）
 
-- **Paymaster**: Sponsor gas for users
-- **Session Keys**: Temporary permissions
-- **Multi-sig**: Multiple owners
-- **Social Recovery**: Recover account via guardians
-- **Spending Limits**: Restrict transaction amounts
+- **Paymaster**：为用户赞助 gas
+- **会话密钥**：临时权限
+- **多签**：多个所有者
+- **社交恢复**：通过守护者恢复账户
+- **支出限制**：限制交易金额
 
-## Debugging UserOperations
+## 调试 UserOperation
 
-### Check UserOp Status
+### 检查 UserOp 状态
 
 ```typescript
-// In browser console
+// 在浏览器控制台中
 const receipt = await publicClient.waitForTransactionReceipt({
   hash: userOpHash,
 })
 console.log(receipt)
 ```
 
-### Common Issues
+### 常见问题
 
-1. **Insufficient gas**: Fund smart account with ETH
-2. **Invalid signature**: Check EOA is correct owner
-3. **Nonce mismatch**: Wait for pending UserOps
-4. **Call failed**: Check approve/deposit logic
+1. **Gas 不足**：为智能账户充值 ETH
+2. **签名无效**：检查 EOA 是否为正确的所有者
+3. **Nonce 不匹配**：等待待处理的 UserOp
+4. **调用失败**：检查授权/存款逻辑
 
-## Resources
+## 资源
 
-- [ERC-4337 Specification](https://eips.ethereum.org/EIPS/eip-4337)
+- [ERC-4337 规范](https://eips.ethereum.org/EIPS/eip-4337)
 - [Alchemy AA SDK](https://accountkit.alchemy.com/)
-- [Pimlico Docs](https://docs.pimlico.io/)
-- [SimpleAccount Source](https://github.com/eth-infinitism/account-abstraction/blob/develop/contracts/samples/SimpleAccount.sol)
+- [Pimlico 文档](https://docs.pimlico.io/)
+- [SimpleAccount 源码](https://github.com/eth-infinitism/account-abstraction/blob/develop/contracts/samples/SimpleAccount.sol)
 
-## Next Steps
+## 下一步
 
-To extend this project:
+扩展本项目：
 
-1. **Add Paymaster**: Sponsor user gas fees
-2. **Session Keys**: Allow temporary permissions
-3. **Batch More**: Add swap, stake, etc.
-4. **Social Recovery**: Implement guardian system
+1. **添加 Paymaster**：赞助用户 gas 费用
+2. **会话密钥**：允许临时权限
+3. **更多批处理**：添加兑换、质押等
+4. **社交恢复**：实现守护者系统

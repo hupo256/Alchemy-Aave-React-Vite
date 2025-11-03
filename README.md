@@ -1,4 +1,4 @@
-# SimpleAccount + Aave V3 Supertransaction
+# SimpleAccount + Aave V3 超级交易
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.2-blue)
@@ -6,35 +6,35 @@
 ![Viem](https://img.shields.io/badge/Viem-2.7-yellow)
 ![Wagmi](https://img.shields.io/badge/Wagmi-2.5-purple)
 
-A complete demo of **Account Abstraction (AA)** using **SimpleAccount** implementation with **Aave V3** deposit functionality bundled as a **Supertransaction** on **Sepolia testnet**.
+一个完整的**账户抽象（AA）**演示项目，使用 **SimpleAccount** 实现，包含 **Aave V3** 存款功能，并通过**超级交易**在 **Sepolia 测试网**上打包执行。
 
-## 🌟 Features
+## 🌟 特性
 
-- ✅ **Account Abstraction (ERC-4337)** with SimpleAccount
-- ✅ **Alchemy AA SDK** for smart account management
-- ✅ **Pimlico** as Bundler & Paymaster
-- ✅ **Aave V3** integration (deposit functionality)
-- ✅ **Supertransaction**: Approve + Deposit in a single UserOperation
-- ✅ **React + TypeScript** frontend
-- ✅ **Wagmi + Viem** for blockchain interactions
-- ✅ **Sepolia testnet** deployment
+- ✅ **账户抽象（ERC-4337）**，基于 SimpleAccount
+- ✅ **Alchemy AA SDK** 智能账户管理
+- ✅ **Pimlico** 作为打包器和 Paymaster
+- ✅ **Aave V3** 集成（存款功能）
+- ✅ **超级交易**：在单个 UserOperation 中完成授权和存款
+- ✅ **React + TypeScript** 前端
+- ✅ **Wagmi + Viem** 区块链交互
+- ✅ **Sepolia 测试网**部署
 
-## 🏗️ Architecture
+## 🏗️ 架构
 
 ```
 ┌─────────────────┐
-│   EOA Wallet    │ (MetaMask, etc.)
+│   EOA 钱包      │ (MetaMask 等)
 └────────┬────────┘
          │
          ↓
 ┌─────────────────┐
-│ SimpleAccount   │ (Smart Contract Wallet)
-│  (Counterfact)  │
+│ SimpleAccount   │ (智能合约钱包)
+│   (反事实)      │
 └────────┬────────┘
          │
          ↓ (UserOperation)
 ┌─────────────────┐
-│  Pimlico        │ (Bundler)
+│  Pimlico        │ (打包器)
 │  Bundler        │
 └────────┬────────┘
          │
@@ -43,38 +43,38 @@ A complete demo of **Account Abstraction (AA)** using **SimpleAccount** implemen
 │  EntryPoint     │ (ERC-4337)
 └────────┬────────┘
          │
-         ↓ (Batch Calls)
+         ↓ (批量调用)
 ┌─────────────────┬─────────────────┐
-│   ERC20 Token   │   Aave V3 Pool  │
+│   ERC20 代币    │   Aave V3 资金池│
 │   (approve)     │   (supply)      │
 └─────────────────┴─────────────────┘
 ```
 
-## 📋 Prerequisites
+## 📋 前置要求
 
-Before you begin, ensure you have:
+开始之前，请确保你已准备好：
 
-1. **Node.js** (v18 or higher)
-2. **npm** or **yarn** or **pnpm**
-3. **MetaMask** or another Web3 wallet
-4. **Sepolia ETH** for gas fees
-5. **USDC on Sepolia** for testing deposits
+1. **Node.js**（v18 或更高版本）
+2. **npm** 或 **yarn** 或 **pnpm**
+3. **MetaMask** 或其他 Web3 钱包
+4. **Sepolia ETH** 用于支付 gas 费用
+5. **Sepolia 上的 USDC** 用于测试存款
 
-### Getting Test Tokens
+### 获取测试代币
 
-- **Sepolia ETH**: Get from [Alchemy Sepolia Faucet](https://sepoliafaucet.com/)
-- **USDC on Sepolia**: Use [Aave Faucet](https://staging.aave.com/faucet/)
+- **Sepolia ETH**：从 [Alchemy Sepolia 水龙头](https://sepoliafaucet.com/) 获取
+- **Sepolia 上的 USDC**：使用 [Aave 水龙头](https://staging.aave.com/faucet/)
 
-## 🚀 Getting Started
+## 🚀 快速开始
 
-### 1. Clone the Repository
+### 1. 克隆仓库
 
 ```bash
 git clone <your-repo-url>
 cd aAccount
 ```
 
-### 2. Install Dependencies
+### 2. 安装依赖
 
 ```bash
 npm install
@@ -84,27 +84,27 @@ yarn install
 pnpm install
 ```
 
-### 3. Set Up Environment Variables
+### 3. 配置环境变量
 
-Copy the example environment file:
+复制示例环境变量文件：
 
 ```bash
 cp .env.example .env
 ```
 
-Edit `.env` and add your API keys:
+编辑 `.env` 并添加你的 API 密钥：
 
 ```env
 VITE_ALCHEMY_API_KEY=your_alchemy_api_key_here
 VITE_PIMLICO_API_KEY=your_pimlico_api_key_here
 ```
 
-#### Get Your API Keys
+#### 获取你的 API 密钥
 
-- **Alchemy**: [https://dashboard.alchemy.com/](https://dashboard.alchemy.com/)
-- **Pimlico**: [https://dashboard.pimlico.io/](https://dashboard.pimlico.io/)
+- **Alchemy**：[https://dashboard.alchemy.com/](https://dashboard.alchemy.com/)
+- **Pimlico**：[https://dashboard.pimlico.io/](https://dashboard.pimlico.io/)
 
-### 4. Run the Development Server
+### 4. 运行开发服务器
 
 ```bash
 npm run dev
@@ -114,159 +114,159 @@ yarn dev
 pnpm dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173) in your browser.
+在浏览器中打开 [http://localhost:5173](http://localhost:5173)。
 
-## 📖 Usage
+## 📖 使用说明
 
-### Step 1: Connect Your Wallet
+### 步骤 1：连接钱包
 
-Click "Connect Your Wallet" and select your wallet (e.g., MetaMask).
+点击"连接钱包"并选择你的钱包（例如 MetaMask）。
 
-### Step 2: View Your Smart Account
+### 步骤 2：查看智能账户
 
-Once connected, your **SimpleAccount** address will be displayed. This is a counterfactual address that will be deployed on the first transaction.
+连接后，将显示你的 **SimpleAccount** 地址。这是一个反事实地址，将在第一笔交易时部署。
 
-**Important**: Make sure your smart account has enough ETH for gas fees, or configure a paymaster.
+**重要提示**：确保你的智能账户有足够的 ETH 支付 gas 费用，或配置 paymaster。
 
-### Step 3: Deposit to Aave
+### 步骤 3：存款到 Aave
 
-1. Ensure your smart account has USDC tokens
-2. Enter the amount you want to deposit
-3. Click "Deposit to Aave (1 Transaction)"
-4. Wait for the transaction to complete
+1. 确保你的智能账户有 USDC 代币
+2. 输入你想要存款的金额
+3. 点击"存款到 Aave（1 笔交易）"
+4. 等待交易完成
 
-The app will:
+应用程序将：
 
-- Approve Aave Pool to spend your USDC
-- Deposit USDC to Aave V3 Pool
-- Both actions are bundled in a **single UserOperation**
+- 授权 Aave 资金池使用你的 USDC
+- 将 USDC 存入 Aave V3 资金池
+- 两个操作打包在**单个 UserOperation** 中
 
-## 🧪 Testing
+## 🧪 测试
 
-### Manual Testing Checklist
+### 手动测试清单
 
-- [ ] Connect wallet successfully
-- [ ] Smart account address is displayed
-- [ ] Smart account is funded with ETH and USDC
-- [ ] Deposit transaction completes successfully
-- [ ] Transaction appears on [Sepolia Etherscan](https://sepolia.etherscan.io/)
-- [ ] USDC balance increases in Aave V3
+- [ ] 成功连接钱包
+- [ ] 显示智能账户地址
+- [ ] 智能账户已充值 ETH 和 USDC
+- [ ] 存款交易成功完成
+- [ ] 交易显示在 [Sepolia Etherscan](https://sepolia.etherscan.io/) 上
+- [ ] Aave V3 中的 USDC 余额增加
 
-## 🔧 Configuration
+## 🔧 配置
 
-### Smart Contract Addresses (Sepolia)
+### 智能合约地址（Sepolia）
 
-| Contract              | Address                                      |
+| 合约                  | 地址                                         |
 | --------------------- | -------------------------------------------- |
 | SimpleAccount Factory | `0x9406Cc6185a346906296840746125a0E44976454` |
 | Aave V3 Pool          | `0x6Ae43d3271ff6888e7Fc43Fd7321a503ff738951` |
 | USDC                  | `0x94a9D9AC8a22534E3FaCa9F4e7F2E2cf85d5E4C8` |
 | EntryPoint v0.6       | `0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789` |
 
-### Customization
+### 自定义配置
 
-To modify contracts or networks, edit:
+要修改合约或网络，请编辑：
 
-- `src/config/constants.ts` - Contract addresses and chain config
-- `src/config/wagmi.ts` - Wagmi configuration
+- `src/config/constants.ts` - 合约地址和链配置
+- `src/config/wagmi.ts` - Wagmi 配置
 
-## 📁 Project Structure
+## 📁 项目结构
 
 ```
 aAccount/
 ├── src/
-│   ├── components/           # React components
-│   │   ├── WalletConnect.tsx # Wallet connection UI
-│   │   ├── AccountInfo.tsx   # Smart account info
-│   │   └── AaveDeposit.tsx   # Aave deposit form
-│   ├── config/               # Configuration files
-│   │   ├── constants.ts      # Contract addresses & constants
-│   │   └── wagmi.ts          # Wagmi setup
-│   ├── contracts/            # Contract ABIs
-│   │   └── abis.ts          # ERC20 & Aave ABIs
-│   ├── lib/                  # Core logic
-│   │   ├── aa.ts            # Account Abstraction logic
-│   │   └── aave.ts          # Aave transaction builders
-│   ├── providers/            # React providers
+│   ├── components/           # React 组件
+│   │   ├── WalletConnect.tsx # 钱包连接 UI
+│   │   ├── AccountInfo.tsx   # 智能账户信息
+│   │   └── AaveDeposit.tsx   # Aave 存款表单
+│   ├── config/               # 配置文件
+│   │   ├── constants.ts      # 合约地址和常量
+│   │   └── wagmi.ts          # Wagmi 配置
+│   ├── contracts/            # 合约 ABI
+│   │   └── abis.ts          # ERC20 和 Aave ABI
+│   ├── lib/                  # 核心逻辑
+│   │   ├── aa.ts            # 账户抽象逻辑
+│   │   └── aave.ts          # Aave 交易构建器
+│   ├── providers/            # React 提供者
 │   │   └── WagmiProvider.tsx
-│   ├── App.tsx              # Main app component
-│   ├── main.tsx             # Entry point
-│   └── index.css            # Styles
+│   ├── App.tsx              # 主应用组件
+│   ├── main.tsx             # 入口文件
+│   └── index.css            # 样式
 ├── package.json
 ├── tsconfig.json
 ├── vite.config.ts
 └── README.md
 ```
 
-## 🛠️ Tech Stack
+## 🛠️ 技术栈
 
-- **Frontend**: React 18, TypeScript
-- **Build Tool**: Vite
-- **Styling**: Tailwind CSS
-- **Blockchain**:
-  - Viem (Ethereum library)
-  - Wagmi (React hooks)
-  - Alchemy AA SDK (Account Abstraction)
-  - Pimlico (Bundler & Paymaster)
-- **Smart Contracts**:
-  - ERC-4337 (Account Abstraction)
-  - SimpleAccount implementation
-  - Aave V3 Protocol
+- **前端**：React 18、TypeScript
+- **构建工具**：Vite
+- **样式**：Tailwind CSS
+- **区块链**：
+  - Viem（以太坊库）
+  - Wagmi（React Hooks）
+  - Alchemy AA SDK（账户抽象）
+  - Pimlico（打包器和 Paymaster）
+- **智能合约**：
+  - ERC-4337（账户抽象）
+  - SimpleAccount 实现
+  - Aave V3 协议
 
-## 🔐 Security Notes
+## 🔐 安全注意事项
 
-⚠️ **Important**:
+⚠️ **重要提示**：
 
-- **Never commit your private keys** to version control
-- The `.env` file is gitignored by default
-- Use environment variables for all sensitive data
-- This is a **demo project** - not production-ready
-- Always audit smart contract interactions in production
+- **切勿将私钥提交到版本控制系统**
+- `.env` 文件默认已被 gitignore
+- 所有敏感数据请使用环境变量
+- 这是一个**演示项目** - 尚未达到生产环境标准
+- 生产环境中务必审计智能合约交互
 
-## 🐛 Troubleshooting
+## 🐛 故障排查
 
-### Common Issues
+### 常见问题
 
-**Issue**: "Insufficient funds for gas"
+**问题**："Gas 费用不足"
 
-- **Solution**: Fund your smart account with Sepolia ETH
+- **解决方案**：为你的智能账户充值 Sepolia ETH
 
-**Issue**: "User rejected the request"
+**问题**："用户拒绝请求"
 
-- **Solution**: Approve the transaction in your wallet
+- **解决方案**：在钱包中批准交易
 
-**Issue**: "Smart account not initialized"
+**问题**："智能账户未初始化"
 
-- **Solution**: Make sure you have valid API keys in `.env`
+- **解决方案**：确保 `.env` 中有有效的 API 密钥
 
-**Issue**: Transaction fails
+**问题**：交易失败
 
-- **Solution**: Check that your smart account has both ETH (for gas) and USDC (for deposit)
+- **解决方案**：检查你的智能账户是否同时拥有 ETH（用于 gas）和 USDC（用于存款）
 
-## 📚 Learn More
+## 📚 了解更多
 
-- [ERC-4337 Specification](https://eips.ethereum.org/EIPS/eip-4337)
-- [Alchemy AA SDK Docs](https://accountkit.alchemy.com/packages/aa-core/)
-- [Pimlico Documentation](https://docs.pimlico.io/)
-- [Aave V3 Documentation](https://docs.aave.com/developers/)
-- [Wagmi Documentation](https://wagmi.sh/)
-- [Viem Documentation](https://viem.sh/)
+- [ERC-4337 规范](https://eips.ethereum.org/EIPS/eip-4337)
+- [Alchemy AA SDK 文档](https://accountkit.alchemy.com/packages/aa-core/)
+- [Pimlico 文档](https://docs.pimlico.io/)
+- [Aave V3 文档](https://docs.aave.com/developers/)
+- [Wagmi 文档](https://wagmi.sh/)
+- [Viem 文档](https://viem.sh/)
 
-## 🤝 Contributing
+## 🤝 贡献
 
-Contributions are welcome! Please feel free to submit a Pull Request.
+欢迎贡献！请随时提交 Pull Request。
 
-## 📄 License
+## 📄 许可证
 
-This project is licensed under the MIT License - see the LICENSE file for details.
+本项目采用 MIT 许可证 - 详情请参见 LICENSE 文件。
 
-## 🙏 Acknowledgments
+## 🙏 致谢
 
-- Alchemy for the AA SDK
-- Pimlico for bundler infrastructure
-- Aave for the lending protocol
-- The ERC-4337 community
+- Alchemy 提供的 AA SDK
+- Pimlico 提供的打包器基础设施
+- Aave 提供的借贷协议
+- ERC-4337 社区
 
 ---
 
-**Built with ❤️ using Account Abstraction**
+**使用账户抽象技术构建 ❤️**

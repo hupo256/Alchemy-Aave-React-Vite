@@ -1,12 +1,12 @@
-# API Reference
+# API 参考文档
 
-## Core Functions
+## 核心函数
 
-### Account Abstraction (`src/lib/aa.ts`)
+### 账户抽象（`src/lib/aa.ts`）
 
 #### `createAASmartAccount`
 
-Creates a smart account client.
+创建智能账户客户端。
 
 ```typescript
 async function createAASmartAccount(
@@ -15,14 +15,14 @@ async function createAASmartAccount(
 ): Promise<SmartAccountClient>
 ```
 
-**Parameters:**
+**参数：**
 
-- `ownerAddress`: The EOA address that owns the smart account
-- `ownerPrivateKey`: (Optional) Private key for signing
+- `ownerAddress`：拥有智能账户的 EOA 地址
+- `ownerPrivateKey`：（可选）用于签名的私钥
 
-**Returns:** SmartAccountClient instance
+**返回值：** SmartAccountClient 实例
 
-**Example:**
+**示例：**
 
 ```typescript
 const smartAccount = await createAASmartAccount(
@@ -34,7 +34,7 @@ const smartAccount = await createAASmartAccount(
 
 #### `sendUserOperation`
 
-Sends a UserOperation to the bundler.
+向打包器发送 UserOperation。
 
 ```typescript
 async function sendUserOperation(
@@ -43,14 +43,14 @@ async function sendUserOperation(
 ): Promise<Hash>
 ```
 
-**Parameters:**
+**参数：**
 
-- `smartAccountClient`: Smart account client instance
-- `calls`: Array of transaction calls to execute
+- `smartAccountClient`：智能账户客户端实例
+- `calls`：要执行的交易调用数组
 
-**Returns:** UserOperation hash
+**返回值：** UserOperation 哈希
 
-**Example:**
+**示例：**
 
 ```typescript
 const userOpHash = await sendUserOperation(smartAccount, [
@@ -66,7 +66,7 @@ const userOpHash = await sendUserOperation(smartAccount, [
 
 #### `waitForUserOperation`
 
-Waits for a UserOperation to be included in a block.
+等待 UserOperation 被打包进区块。
 
 ```typescript
 async function waitForUserOperation(
@@ -75,14 +75,14 @@ async function waitForUserOperation(
 ): Promise<Hash>
 ```
 
-**Parameters:**
+**参数：**
 
-- `smartAccountClient`: Smart account client instance
-- `userOpHash`: UserOperation hash from `sendUserOperation`
+- `smartAccountClient`：智能账户客户端实例
+- `userOpHash`：来自 `sendUserOperation` 的 UserOperation 哈希
 
-**Returns:** Transaction hash
+**返回值：** 交易哈希
 
-**Example:**
+**示例：**
 
 ```typescript
 const txHash = await waitForUserOperation(smartAccount, userOpHash)
@@ -90,11 +90,11 @@ const txHash = await waitForUserOperation(smartAccount, userOpHash)
 
 ---
 
-### Aave Integration (`src/lib/aave.ts`)
+### Aave 集成（`src/lib/aave.ts`）
 
 #### `createApproveCall`
 
-Creates an ERC20 approve transaction call.
+创建 ERC20 授权交易调用。
 
 ```typescript
 function createApproveCall(
@@ -104,19 +104,19 @@ function createApproveCall(
 ): { to: Address; data: `0x${string}`; value: bigint }
 ```
 
-**Parameters:**
+**参数：**
 
-- `tokenAddress`: Token contract address
-- `spenderAddress`: Address to approve
-- `amount`: Amount to approve
+- `tokenAddress`：代币合约地址
+- `spenderAddress`：被授权的地址
+- `amount`：授权金额
 
-**Returns:** Transaction call object
+**返回值：** 交易调用对象
 
 ---
 
 #### `createAaveDepositCall`
 
-Creates an Aave V3 deposit (supply) transaction call.
+创建 Aave V3 存款（supply）交易调用。
 
 ```typescript
 function createAaveDepositCall(
@@ -126,19 +126,19 @@ function createAaveDepositCall(
 ): { to: Address; data: `0x${string}`; value: bigint }
 ```
 
-**Parameters:**
+**参数：**
 
-- `tokenAddress`: Token to deposit
-- `amount`: Amount to deposit
-- `onBehalfOf`: Address receiving the aTokens
+- `tokenAddress`：要存款的代币
+- `amount`：存款金额
+- `onBehalfOf`：接收 aToken 的地址
 
-**Returns:** Transaction call object
+**返回值：** 交易调用对象
 
 ---
 
 #### `createAaveDepositSupertransaction`
 
-Creates a batch transaction for approve + deposit.
+创建授权 + 存款的批量交易。
 
 ```typescript
 function createAaveDepositSupertransaction(
@@ -148,15 +148,15 @@ function createAaveDepositSupertransaction(
 ): Array<{ to: Address; data: `0x${string}`; value: bigint }>
 ```
 
-**Parameters:**
+**参数：**
 
-- `tokenAddress`: Token to deposit
-- `amount`: Amount to deposit
-- `smartAccountAddress`: Smart account address
+- `tokenAddress`：要存款的代币
+- `amount`：存款金额
+- `smartAccountAddress`：智能账户地址
 
-**Returns:** Array of transaction calls
+**返回值：** 交易调用数组
 
-**Example:**
+**示例：**
 
 ```typescript
 const calls = createAaveDepositSupertransaction(
@@ -168,55 +168,55 @@ const calls = createAaveDepositSupertransaction(
 
 ---
 
-## Utility Functions (`src/utils/helpers.ts`)
+## 工具函数（`src/utils/helpers.ts`）
 
 #### `formatAddress`
 
-Shortens an address for display.
+缩短地址以便显示。
 
 ```typescript
 function formatAddress(address: string, chars = 4): string
 ```
 
-**Example:**
+**示例：**
 
 ```typescript
 formatAddress('0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb')
-// Returns: "0x74...0bEb"
+// 返回："0x74...0bEb"
 ```
 
 ---
 
 #### `formatAmount`
 
-Formats a bigint amount with decimals.
+格式化带小数位的 bigint 金额。
 
 ```typescript
 function formatAmount(amount: bigint, decimals: number): string
 ```
 
-**Example:**
+**示例：**
 
 ```typescript
 formatAmount(1000000n, 6)
-// Returns: "1.000000"
+// 返回："1.000000"
 ```
 
 ---
 
 #### `parseAmount`
 
-Parses a string amount to bigint.
+将字符串金额解析为 bigint。
 
 ```typescript
 function parseAmount(amount: string, decimals: number): bigint
 ```
 
-**Example:**
+**示例：**
 
 ```typescript
 parseAmount('10.5', 6)
-// Returns: 10500000n
+// 返回：10500000n
 ```
 
 ---
@@ -225,18 +225,18 @@ parseAmount('10.5', 6)
 
 ### Wagmi Hooks
 
-The app uses standard Wagmi hooks:
+应用使用标准的 Wagmi hooks：
 
-- `useAccount()` - Get connected account info
-- `useConnect()` - Connect wallet
-- `useDisconnect()` - Disconnect wallet
-- `useBalance()` - Get account balance
+- `useAccount()` - 获取已连接账户信息
+- `useConnect()` - 连接钱包
+- `useDisconnect()` - 断开钱包连接
+- `useBalance()` - 获取账户余额
 
-See [Wagmi documentation](https://wagmi.sh/react/hooks/useAccount) for more details.
+更多详情请参见 [Wagmi 文档](https://wagmi.sh/react/hooks/useAccount)。
 
 ---
 
-## Constants (`src/config/constants.ts`)
+## 常量（`src/config/constants.ts`）
 
 ```typescript
 export const CHAIN = sepolia
@@ -250,7 +250,7 @@ export const ENTRY_POINT_ADDRESS: Address
 
 ---
 
-## Types (`src/types/index.ts`)
+## 类型定义（`src/types/index.ts`）
 
 ### `UserOperation`
 
@@ -292,16 +292,16 @@ interface SmartAccountInfo {
 
 ---
 
-## Contract ABIs
+## 合约 ABI
 
-### ERC20 (`src/contracts/abis.ts`)
+### ERC20（`src/contracts/abis.ts`）
 
 - `approve(address spender, uint256 amount)`
 - `balanceOf(address account)`
 - `decimals()`
 - `symbol()`
 
-### Aave V3 Pool (`src/contracts/abis.ts`)
+### Aave V3 资金池（`src/contracts/abis.ts`）
 
 - `supply(address asset, uint256 amount, address onBehalfOf, uint16 referralCode)`
 - `withdraw(address asset, uint256 amount, address to)`
@@ -309,22 +309,22 @@ interface SmartAccountInfo {
 
 ---
 
-## Error Handling
+## 错误处理
 
-All async functions may throw errors. Always wrap in try/catch:
+所有异步函数都可能抛出错误。请始终使用 try/catch 包装：
 
 ```typescript
 try {
   const result = await someAsyncFunction()
 } catch (error: any) {
-  console.error('Operation failed:', error)
-  // Handle error
+  console.error('操作失败：', error)
+  // 处理错误
 }
 ```
 
-Common errors:
+常见错误：
 
-- `"Insufficient funds for gas"` - Smart account needs ETH
-- `"User rejected the request"` - User declined in wallet
-- `"Invalid signature"` - Signature validation failed
-- `"Nonce too low"` - UserOp nonce issue
+- `"Insufficient funds for gas"` - 智能账户需要 ETH
+- `"User rejected the request"` - 用户在钱包中拒绝
+- `"Invalid signature"` - 签名验证失败
+- `"Nonce too low"` - UserOp nonce 问题

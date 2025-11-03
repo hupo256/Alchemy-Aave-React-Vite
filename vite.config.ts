@@ -1,16 +1,20 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
-import path from 'path'
 
-// https://vitejs.dev/config/
 export default defineConfig({
   plugins: [react()],
+
+  // 路径别名配置
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': '/src',
+      '@abis': '/src/abis',
+      '@components': '/src/components',
+      '@common': '/src/common',
+      '@contracts': '/src/contracts',
+      '@pages': '/src/pages',
+      '@store': '/src/store',
+      '@utils': '/src/utils',
     },
-  },
-  define: {
-    'process.env': {},
   },
 })

@@ -1,29 +1,29 @@
-## Description
+## 描述
 
-Please include a summary of the changes and which issue is fixed.
+请包括更改摘要以及修复了哪个 issue。
 
-Fixes # (issue)
+修复 # (issue)
 
-## Type of change
+## 更改类型
 
-- [ ] Bug fix (non-breaking change which fixes an issue)
-- [ ] New feature (non-breaking change which adds functionality)
-- [ ] Breaking change (fix or feature that would cause existing functionality to not work as expected)
-- [ ] Documentation update
+- [ ] Bug 修复（不破坏现有功能的修复）
+- [ ] 新功能（添加功能的非破坏性更改）
+- [ ] 破坏性更改（会导致现有功能无法按预期工作的修复或功能）
+- [ ] 文档更新
 
-## How Has This Been Tested?
+## 如何测试？
 
-Please describe the tests that you ran to verify your changes.
+请描述你为验证更改而运行的测试。
 
-- [ ] Tested locally on Sepolia testnet
-- [ ] All existing features still work
-- [ ] New feature works as expected
+- [ ] 在 Sepolia 测试网上本地测试
+- [ ] 所有现有功能仍然正常工作
+- [ ] 新功能按预期工作
 
-## Checklist:
+## 检查清单：
 
-- [ ] My code follows the style guidelines of this project
-- [ ] I have performed a self-review of my own code
-- [ ] I have commented my code, particularly in hard-to-understand areas
-- [ ] I have made corresponding changes to the documentation
-- [ ] My changes generate no new warnings
-- [ ] I have tested my changes on Sepolia testnet
+- [ ] 我的代码遵循此项目的风格指南
+- [ ] 我已对自己的代码进行了自查
+- [ ] 我已为代码添加注释，特别是在难以理解的地方
+- [ ] 我已对文档进行了相应更改
+- [ ] 我的更改不会产生新的警告
+- [ ] 我已在 Sepolia 测试网上测试了我的更改

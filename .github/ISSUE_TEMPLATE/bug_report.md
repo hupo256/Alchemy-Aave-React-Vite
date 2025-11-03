@@ -1,39 +1,39 @@
 ---
-name: Bug Report
-about: Create a report to help us improve
+name: Bug 报告
+about: 创建报告帮助我们改进
 title: '[BUG] '
 labels: bug
 assignees: ''
 ---
 
-## Describe the bug
+## 描述 bug
 
-A clear and concise description of what the bug is.
+清晰简洁地描述这个 bug 是什么。
 
-## To Reproduce
+## 重现步骤
 
-Steps to reproduce the behavior:
+重现该行为的步骤：
 
-1. Go to '...'
-2. Click on '....'
-3. Scroll down to '....'
-4. See error
+1. 访问 '...'
+2. 点击 '....'
+3. 向下滚动到 '....'
+4. 看到错误
 
-## Expected behavior
+## 预期行为
 
-A clear and concise description of what you expected to happen.
+清晰简洁地描述你期望发生的行为。
 
-## Screenshots
+## 截图
 
-If applicable, add screenshots to help explain your problem.
+如果适用，添加截图帮助解释你的问题。
 
-## Environment
+## 环境
 
-- OS: [e.g. macOS, Windows, Linux]
-- Browser: [e.g. Chrome, Firefox, Safari]
-- Node version: [e.g. 18.x]
-- Package manager: [e.g. npm, yarn, pnpm]
+- 操作系统：[例如 macOS、Windows、Linux]
+- 浏览器：[例如 Chrome、Firefox、Safari]
+- Node 版本：[例如 18.x]
+- 包管理器：[例如 npm、yarn、pnpm]
 
-## Additional context
+## 其他上下文
 
-Add any other context about the problem here.
+在此添加关于该问题的任何其他上下文。
