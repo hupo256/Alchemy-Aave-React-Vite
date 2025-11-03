@@ -19,8 +19,8 @@ function App() {
 
           <div className="max-w-4xl mx-auto space-y-6">
             <WalletConnect />
-            <AccountInfo />
             <AaveDeposit />
+            <AccountInfo />
           </div>
 
           <footer className="text-center mt-12 text-sm text-gray-500">

@@ -1,14 +1,9 @@
 import { useAccount } from 'wagmi'
 import { useState } from 'react'
 import { parseUnits, type Hash } from 'viem'
-import {
-  createAASmartAccount,
-  sendUserOperation,
-  waitForUserOperation,
-} from '@/lib/aa'
+import { createAASmartAccount, sendUserOperation, waitForUserOperation } from '@/lib/aa'
 import { createAaveDepositSupertransaction } from '@/lib/aave'
 import { USDC_ADDRESS } from '@/config/constants'
-
 export function AaveDeposit() {
   const { address: eoaAddress, isConnected } = useAccount()
   const [amount, setAmount] = useState('')
@@ -36,11 +31,7 @@ export function AaveDeposit() {
       const amountInWei = parseUnits(amount, 6)
 
       // Step 3: Create supertransaction (approve + deposit)
-      const calls = createAaveDepositSupertransaction(
-        USDC_ADDRESS,
-        amountInWei,
-        smartAccountAddress
-      )
+      const calls = createAaveDepositSupertransaction(USDC_ADDRESS, amountInWei, smartAccountAddress)
 
       // Step 4: Send user operation
       console.log('Sending user operation...')
@@ -56,8 +47,7 @@ export function AaveDeposit() {
       setAmount('')
     } catch (err) {
       console.error('Deposit failed:', err)
-      const errorMessage =
-        err instanceof Error ? err.message : 'Failed to deposit'
+      const errorMessage = err instanceof Error ? err.message : 'Failed to deposit'
       setError(errorMessage)
     } finally {
       setIsDepositing(false)
@@ -70,15 +60,11 @@ export function AaveDeposit() {
 
   return (
     <div className="bg-white rounded-lg shadow-md p-6">
-      <h2 className="text-lg font-semibold text-gray-800 mb-4">
-        Aave V3 Deposit (Supertransaction)
-      </h2>
+      <h2 className="text-lg font-semibold text-gray-800 mb-4">Aave V3 Deposit (Supertransaction)</h2>
 
       <div className="space-y-4">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Amount (USDC)
-          </label>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Amount (USDC)</label>
           <input
             type="number"
             value={amount}
@@ -108,9 +94,7 @@ export function AaveDeposit() {
 
         {txHash && (
           <div className="bg-green-50 border border-green-200 rounded-lg p-4">
-            <p className="text-green-800 text-sm font-semibold mb-2">
-              ✅ Deposit Successful!
-            </p>
+            <p className="text-green-800 text-sm font-semibold mb-2">✅ Deposit Successful!</p>
             <p className="text-xs text-gray-600 mb-1">Transaction Hash:</p>
             <a
               href={`https://sepolia.etherscan.io/tx/${txHash}`}
@@ -130,9 +114,7 @@ export function AaveDeposit() {
             <li>将 USDC 存入 Aave V3 资金池</li>
             <li>两个操作打包在单个 UserOperation 中</li>
           </ol>
-          <p className="mt-2 text-xs text-yellow-600">
-            确保你的智能账户在 Sepolia 测试网上有 USDC 代币！
-          </p>
+          <p className="mt-2 text-xs text-yellow-600">确保你的智能账户在 Sepolia 测试网上有 USDC 代币！</p>
         </div>
       </div>
     </div>
