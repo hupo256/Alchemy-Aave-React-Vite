@@ -1,0 +1,16 @@
+import { createConfig, http } from "wagmi";
+import { sepolia } from "wagmi/chains";
+import { injected, walletConnect } from "wagmi/connectors";
+
+const projectId = "YOUR_WALLETCONNECT_PROJECT_ID"; // Optional: for WalletConnect
+
+export const wagmiConfig = createConfig({
+  chains: [sepolia],
+  connectors: [
+    injected(),
+    // walletConnect({ projectId }), // Uncomment if you have WalletConnect project ID
+  ],
+  transports: {
+    [sepolia.id]: http(),
+  },
+});
