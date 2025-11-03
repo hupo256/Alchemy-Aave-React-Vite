@@ -32,7 +32,11 @@ async function main() {
     ownerPrivateKey
   )
 
-  const smartAccountAddress = await smartAccount.getAddress()
+  const smartAccountAddress = smartAccount.account?.address
+  if (!smartAccountAddress) {
+    throw new Error('Failed to get smart account address')
+  }
+
   console.log('Smart Account Address:', smartAccountAddress)
 
   // Amount to deposit (e.g., 10 USDC)

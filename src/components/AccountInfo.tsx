@@ -1,43 +1,44 @@
-import { useAccount } from "wagmi";
-import { useState, useEffect } from "react";
-import { createAASmartAccount } from "@/lib/aa";
-import type { SmartAccountClient } from "@alchemy/aa-core";
-import type { Address } from "viem";
+import { useAccount } from 'wagmi'
+import { useState, useEffect, useCallback } from 'react'
+import { createAASmartAccount } from '@/lib/aa'
+import type { Address } from 'viem'
 
 export function AccountInfo() {
-  const { address: eoaAddress, isConnected } = useAccount();
+  const { address: eoaAddress, isConnected } = useAccount()
   const [smartAccountAddress, setSmartAccountAddress] =
-    useState<Address | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+    useState<Address | null>(null)
+  const [isLoading, setIsLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  const initSmartAccount = useCallback(async () => {
+    if (!eoaAddress) return
+
+    setIsLoading(true)
+    setError(null)
+    try {
+      const smartAccount = await createAASmartAccount(eoaAddress)
+      const scaAddress = smartAccount.account?.address
+      if (scaAddress) {
+        setSmartAccountAddress(scaAddress)
+      }
+    } catch (err) {
+      console.error('Failed to create smart account:', err)
+      setError('Failed to initialize smart account')
+    } finally {
+      setIsLoading(false)
+    }
+  }, [eoaAddress])
 
   useEffect(() => {
     if (isConnected && eoaAddress) {
-      initSmartAccount();
+      initSmartAccount()
     } else {
-      setSmartAccountAddress(null);
+      setSmartAccountAddress(null)
     }
-  }, [eoaAddress, isConnected]);
-
-  async function initSmartAccount() {
-    if (!eoaAddress) return;
-
-    setIsLoading(true);
-    setError(null);
-    try {
-      const smartAccount = await createAASmartAccount(eoaAddress);
-      const scaAddress = await smartAccount.getAddress();
-      setSmartAccountAddress(scaAddress);
-    } catch (err) {
-      console.error("Failed to create smart account:", err);
-      setError("Failed to initialize smart account");
-    } finally {
-      setIsLoading(false);
-    }
-  }
+  }, [eoaAddress, isConnected, initSmartAccount])
 
   if (!isConnected) {
-    return null;
+    return null
   }
 
   return (
@@ -73,5 +74,5 @@ export function AccountInfo() {
         </div>
       )}
     </div>
-  );
+  )
 }

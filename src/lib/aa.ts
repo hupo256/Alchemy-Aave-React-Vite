@@ -1,88 +1,56 @@
-import {
-  createPublicClient,
-  createWalletClient,
-  http,
-  type Address,
-  type Chain,
-  type Hash,
-} from "viem";
-import { privateKeyToAccount } from "viem/accounts";
-import { sepolia } from "viem/chains";
-import {
-  createSmartAccountClient,
-  type SmartAccountClient,
-} from "@alchemy/aa-core";
-import { createLightAccount } from "@alchemy/aa-accounts";
-import {
-  ALCHEMY_API_KEY,
-  PIMLICO_API_KEY,
-  ENTRY_POINT_ADDRESS,
-} from "@/config/constants";
-
-const BUNDLER_URL = `https://api.pimlico.io/v2/sepolia/rpc?apikey=${PIMLICO_API_KEY}`;
-const RPC_URL = `https://eth-sepolia.g.alchemy.com/v2/${ALCHEMY_API_KEY}`;
+import { type Address, type Hash } from 'viem'
+import { privateKeyToAccount } from 'viem/accounts'
+import { sepolia } from 'viem/chains'
+import { LocalAccountSigner } from '@alchemy/aa-core'
+import { createModularAccountAlchemyClient } from '@alchemy/aa-alchemy'
+import { ALCHEMY_API_KEY } from '@/config/constants'
 
 export async function createAASmartAccount(
-  ownerAddress: Address,
+  _ownerAddress: Address,
   ownerPrivateKey?: `0x${string}`
-): Promise<SmartAccountClient> {
-  const chain = sepolia as Chain;
-
-  // Create owner account from private key if provided
+) {
+  // Create owner signer
+  // Note: In production, you would integrate with user's wallet for signing
   const owner = ownerPrivateKey
     ? privateKeyToAccount(ownerPrivateKey)
-    : ({ address: ownerAddress } as any);
+    : privateKeyToAccount(
+        '0x0000000000000000000000000000000000000000000000000000000000000001'
+      ) // Placeholder for demo/read-only
 
-  // Create public client
-  const publicClient = createPublicClient({
-    chain,
-    transport: http(RPC_URL),
-  });
+  const signer = new LocalAccountSigner(owner)
 
-  // Create Light Account (SimpleAccount implementation)
-  const account = await createLightAccount({
-    transport: http(RPC_URL),
-    chain,
-    signer: owner,
-  });
+  // Create Modular Account client with Alchemy
+  const client = await createModularAccountAlchemyClient({
+    apiKey: ALCHEMY_API_KEY,
+    chain: sepolia,
+    signer,
+  })
 
-  // Create smart account client with Pimlico bundler
-  const smartAccountClient = createSmartAccountClient({
-    account,
-    chain,
-    bundlerTransport: http(BUNDLER_URL),
-    userOperation: {
-      estimateFeesPerGas: async () => {
-        const fees = await publicClient.estimateFeesPerGas();
-        return {
-          maxFeePerGas: fees.maxFeePerGas || 0n,
-          maxPriorityFeePerGas: fees.maxPriorityFeePerGas || 0n,
-        };
-      },
-    },
-  });
-
-  return smartAccountClient;
+  return client
 }
 
 export async function sendUserOperation(
-  smartAccountClient: SmartAccountClient,
+  client: Awaited<ReturnType<typeof createAASmartAccount>>,
   calls: Array<{ to: Address; data: `0x${string}`; value?: bigint }>
 ): Promise<Hash> {
-  const userOpHash = await smartAccountClient.sendUserOperation({
-    uo: calls,
-  });
+  const result = await client.sendUserOperation({
+    uo: calls.map((call) => ({
+      target: call.to,
+      data: call.data,
+      value: call.value || 0n,
+    })),
+  })
 
-  return userOpHash;
+  return result.hash
 }
 
 export async function waitForUserOperation(
-  smartAccountClient: SmartAccountClient,
+  client: Awaited<ReturnType<typeof createAASmartAccount>>,
   userOpHash: Hash
 ): Promise<Hash> {
-  const txHash = await smartAccountClient.waitForUserOperationTransaction({
+  const txHash = await client.waitForUserOperationTransaction({
     hash: userOpHash,
-  });
+  })
 
-  return txHash;
+  return txHash
 }

@@ -1,66 +1,71 @@
-import { useAccount } from "wagmi";
-import { useState } from "react";
-import { parseUnits, type Address, type Hash } from "viem";
+import { useAccount } from 'wagmi'
+import { useState } from 'react'
+import { parseUnits, type Hash } from 'viem'
 import {
   createAASmartAccount,
   sendUserOperation,
   waitForUserOperation,
-} from "@/lib/aa";
-import { createAaveDepositSupertransaction } from "@/lib/aave";
-import { USDC_ADDRESS } from "@/config/constants";
-import type { SmartAccountClient } from "@alchemy/aa-core";
+} from '@/lib/aa'
+import { createAaveDepositSupertransaction } from '@/lib/aave'
+import { USDC_ADDRESS } from '@/config/constants'
 
 export function AaveDeposit() {
-  const { address: eoaAddress, isConnected } = useAccount();
-  const [amount, setAmount] = useState("");
-  const [isDepositing, setIsDepositing] = useState(false);
-  const [txHash, setTxHash] = useState<Hash | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { address: eoaAddress, isConnected } = useAccount()
+  const [amount, setAmount] = useState('')
+  const [isDepositing, setIsDepositing] = useState(false)
+  const [txHash, setTxHash] = useState<Hash | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   async function handleDeposit() {
-    if (!eoaAddress || !amount) return;
+    if (!eoaAddress || !amount) return
 
-    setIsDepositing(true);
-    setError(null);
-    setTxHash(null);
+    setIsDepositing(true)
+    setError(null)
+    setTxHash(null)
 
     try {
       // Step 1: Create smart account
-      const smartAccount = await createAASmartAccount(eoaAddress);
-      const smartAccountAddress = await smartAccount.getAddress();
+      const smartAccount = await createAASmartAccount(eoaAddress)
+      const smartAccountAddress = smartAccount.account?.address
+
+      if (!smartAccountAddress) {
+        throw new Error('Failed to get smart account address')
+      }
 
       // Step 2: Parse amount (USDC has 6 decimals)
-      const amountInWei = parseUnits(amount, 6);
+      const amountInWei = parseUnits(amount, 6)
 
       // Step 3: Create supertransaction (approve + deposit)
       const calls = createAaveDepositSupertransaction(
         USDC_ADDRESS,
         amountInWei,
         smartAccountAddress
-      );
+      )
 
       // Step 4: Send user operation
-      console.log("Sending user operation...");
-      const userOpHash = await sendUserOperation(smartAccount, calls);
-      console.log("UserOp hash:", userOpHash);
+      console.log('Sending user operation...')
+      const userOpHash = await sendUserOperation(smartAccount, calls)
+      console.log('UserOp hash:', userOpHash)
 
       // Step 5: Wait for transaction
-      console.log("Waiting for transaction...");
-      const txHash = await waitForUserOperation(smartAccount, userOpHash);
-      console.log("Transaction hash:", txHash);
+      console.log('Waiting for transaction...')
+      const txHash = await waitForUserOperation(smartAccount, userOpHash)
+      console.log('Transaction hash:', txHash)
 
-      setTxHash(txHash);
-      setAmount("");
-    } catch (err: any) {
-      console.error("Deposit failed:", err);
-      setError(err.message || "Failed to deposit");
+      setTxHash(txHash)
+      setAmount('')
+    } catch (err) {
+      console.error('Deposit failed:', err)
+      const errorMessage =
+        err instanceof Error ? err.message : 'Failed to deposit'
+      setError(errorMessage)
     } finally {
-      setIsDepositing(false);
+      setIsDepositing(false)
     }
   }
 
   if (!isConnected) {
-    return null;
+    return null
   }
 
   return (
@@ -91,7 +96,7 @@ export function AaveDeposit() {
           disabled={isDepositing || !amount || parseFloat(amount) <= 0}
           className="w-full px-4 py-3 bg-green-500 text-white rounded-lg hover:bg-green-600 transition-colors disabled:bg-gray-400 disabled:cursor-not-allowed font-semibold"
         >
-          {isDepositing ? "Processing..." : "Deposit to Aave (1 Transaction)"}
+          {isDepositing ? 'Processing...' : 'Deposit to Aave (1 Transaction)'}
         </button>
 
         {error && (
@@ -131,5 +136,5 @@ export function AaveDeposit() {
         </div>
       </div>
     </div>
-  );
+  )
 }
