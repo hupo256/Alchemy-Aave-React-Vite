@@ -1,15 +1,58 @@
 import { useAccount } from 'wagmi'
 import { useState } from 'react'
-import { parseUnits, type Hash } from 'viem'
-import { createAASmartAccount, sendUserOperation, waitForUserOperation } from '@/lib/aa'
+import { parseUnits, formatUnits, type Hash } from 'viem'
+import { createAASmartAccount, sendUserOperation, waitForUserOperation, isGasSponsoredEnabled } from '@/lib/aa'
 import { createAaveDepositSupertransaction } from '@/lib/aave'
 import { USDC_ADDRESS } from '@/config/constants'
+import { getBalance } from '@/lib/balance'
+import { getUsdcBalance } from '@/lib/usdc'
 export function AaveDeposit() {
   const { address: eoaAddress, isConnected } = useAccount()
   const [amount, setAmount] = useState('')
   const [isDepositing, setIsDepositing] = useState(false)
   const [txHash, setTxHash] = useState<Hash | null>(null)
   const [error, setError] = useState<string | null>(null)
+
+  function toReadableError(err: unknown): string {
+    const raw = (err as any)?.message || String(err)
+    if (raw.includes('execution reverted')) {
+      return '链上模拟失败（execution reverted）：请检查 AA ETH 余额、USDC 余额/小数位与合约地址是否正确。若未启用 Paymaster，请为 AA 充值少量 ETH。'
+    }
+    if (raw.includes('eth_estimateUserOperationGas')) {
+      return '无法估算 UserOperation 的 gas：常见为余额不足或参数错误。'
+    }
+    return raw
+  }
+
+  async function preflightChecks(sca: `0x${string}`, amountStr: string) {
+    // 1) 金额校验
+    const parsed = parseUnits(amountStr, 6)
+    if (parsed <= 0n) {
+      throw new Error('金额必须大于 0')
+    }
+
+    // 2) 余额校验（USDC / ETH）
+    const [usdcBal, ethBal] = await Promise.all([
+      getUsdcBalance(sca as `0x${string}`),
+      getBalance(sca as `0x${string}`),
+    ])
+
+    if (usdcBal < parsed) {
+      throw new Error(`USDC 余额不足：当前 ${Number(usdcBal) / 1e6} USDC，拟存入 ${Number(parsed) / 1e6} USDC。`)
+    }
+
+    // 未启用赞助时，建议 AA 至少持有 0.002 ETH
+    if (!isGasSponsoredEnabled()) {
+      const min = parseUnits('0.002', 18)
+      if (ethBal < min) {
+        throw new Error(
+          `AA ETH 余额过低：当前 ${formatUnits(ethBal, 18)} ETH，建议 ≥ ${formatUnits(min, 18)} ETH，或启用 Paymaster。`
+        )
+      }
+    }
+
+    return parsed
+  }
 
   async function handleDeposit() {
     if (!eoaAddress || !amount) return
@@ -27,8 +70,8 @@ export function AaveDeposit() {
         throw new Error('Failed to get smart account address')
       }
 
-      // Step 2: Parse amount (USDC has 6 decimals)
-      const amountInWei = parseUnits(amount, 6)
+      // Step 2: 前置检查（金额/余额/ETH）并得到标准化金额
+      const amountInWei = await preflightChecks(smartAccountAddress, amount)
 
       // Step 3: Create supertransaction (approve + deposit)
       const calls = createAaveDepositSupertransaction(USDC_ADDRESS, amountInWei, smartAccountAddress)
@@ -47,8 +90,7 @@ export function AaveDeposit() {
       setAmount('')
     } catch (err) {
       console.error('Deposit failed:', err)
-      const errorMessage = err instanceof Error ? err.message : 'Failed to deposit'
-      setError(errorMessage)
+      setError(toReadableError(err))
     } finally {
       setIsDepositing(false)
     }

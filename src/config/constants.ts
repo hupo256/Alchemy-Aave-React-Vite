@@ -4,6 +4,7 @@ export const CHAIN = sepolia
 
 export const ALCHEMY_API_KEY = import.meta.env.VITE_ALCHEMY_API_KEY || ''
 export const PIMLICO_API_KEY = import.meta.env.VITE_PIMLICO_API_KEY || ''
+export const ALCHEMY_GAS_MANAGER_POLICY_ID = import.meta.env.VITE_ALCHEMY_GAS_MANAGER_POLICY_ID || ''
 
 // SimpleAccount Factory address on Sepolia
 export const SIMPLE_ACCOUNT_FACTORY_ADDRESS = '0x9406Cc6185a346906296840746125a0E44976454'
