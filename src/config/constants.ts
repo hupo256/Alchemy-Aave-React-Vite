@@ -12,8 +12,9 @@ export const SIMPLE_ACCOUNT_FACTORY_ADDRESS = '0x9406Cc6185a346906296840746125a0
 // Aave V3 Sepolia addresses
 export const AAVE_V3_POOL_ADDRESS = '0x6Ae43d3271ff6888e7Fc43Fd7321a503ff738951'
 
-// USDC on Sepolia
-export const USDC_ADDRESS = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238'
+// USDC underlying used by Aave V3 Sepolia market (per aave-address-book)
+// Note: This is NOT the Circle USDC at 0x1c7D...; Aave Sepolia lists a different USDC test token.
+export const USDC_ADDRESS = '0x94a9D9AC8a22534E3FaCa9F4e7F2E2cf85d5E4C8'
 
 // 可选：Aave aUSDC（aToken）合约地址（用于展示 aToken 余额）。如果未知可留空。
 export const AAVE_AUSDC_ADDRESS = import.meta.env.VITE_AAVE_AUSDC_ADDRESS || ''

@@ -9,7 +9,13 @@ import {
   isGasSponsoredEnabled,
 } from '@/lib/aa'
 import { createAaveDepositSupertransaction } from '@/lib/aave'
-import { USDC_ADDRESS, AAVE_V3_POOL_ADDRESS } from '@/config/constants'
+import {
+  USDC_ADDRESS,
+  AAVE_V3_POOL_ADDRESS,
+  ALCHEMY_GAS_MANAGER_POLICY_ID,
+  ENTRY_POINT_ADDRESS,
+  SIMPLE_ACCOUNT_FACTORY_ADDRESS,
+} from '@/config/constants'
 import { getBalance } from '@/lib/balance'
 import { getUsdcBalance } from '@/lib/usdc'
 import { buildApproveCall, MAX_UINT256 } from '@/lib/erc20'
@@ -20,6 +26,9 @@ export function AaveDeposit() {
   const [isDepositing, setIsDepositing] = useState(false)
   const [txHash, setTxHash] = useState<Hash | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [hcMsg, setHcMsg] = useState<string | null>(null)
+  const [hcRunning, setHcRunning] = useState(false)
+  const [forceUnsponsored, setForceUnsponsored] = useState(false)
   const { data: scaAddress } = useAaAddress(isConnected && eoaAddress ? (eoaAddress as `0x${string}`) : undefined)
   const { data: allowance, isFetching: isAllowLoading } = useAllowanceUSDC(scaAddress)
   const { data: aaUsdc } = useUsdcBalance(scaAddress)
@@ -67,12 +76,24 @@ export function AaveDeposit() {
   }
 
   // 以上改为使用 React Query 共享缓存
+  // 统一格式化 USDC 数字的展示
+  function formatUsdcDisplay(value?: bigint | null): string {
+    if (value == null) return '--'
+    if (value === MAX_UINT256) return '无限（Max）'
+    const s = formatUnits(value, 6)
+    const [intRaw, fracRaw = ''] = s.split('.')
+    const intWithSep = intRaw.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+    const frac = fracRaw.slice(0, 6).replace(/0+$/g, '')
+    return frac ? `${intWithSep}.${frac} USDC` : `${intWithSep} USDC`
+  }
 
   async function handleApprove(max: boolean) {
     if (!eoaAddress || !scaAddress) return
     setError(null)
     try {
-      const client = await createAASmartAccount(eoaAddress)
+      const client = forceUnsponsored
+        ? await createAASmartAccountUnsponsored(eoaAddress)
+        : await createAASmartAccount(eoaAddress)
       const value = max ? MAX_UINT256 : 0n
       // 如未启用赞助，再做一次 ETH 余额建议校验
       if (!isGasSponsoredEnabled()) {
@@ -81,8 +102,22 @@ export function AaveDeposit() {
         if (eth < min) throw new Error('AA ETH 过低，授权操作可能失败，请为 AA 充值或启用 Paymaster')
       }
       const call = buildApproveCall(USDC_ADDRESS, AAVE_V3_POOL_ADDRESS, value)
-      const userOpHash = await sendUserOperation(client, [{ to: call.to as `0x${string}`, data: call.data }])
-      await waitForUserOperation(client, userOpHash)
+      let userOpHash: Hash
+      try {
+        userOpHash = await sendUserOperation(client, [{ to: call.to as `0x${string}`, data: call.data }])
+        await waitForUserOperation(client, userOpHash)
+      } catch (err) {
+        const msg = (err as { message?: string })?.message || ''
+        const paymasterFailed = msg.includes('alchemy_requestGasAndPaymasterAndData') || msg.includes('paymaster')
+        if (paymasterFailed && !forceUnsponsored) {
+          // 回退为无赞助路径再试一次
+          const unsponsored = await createAASmartAccountUnsponsored(eoaAddress)
+          userOpHash = await sendUserOperation(unsponsored, [{ to: call.to as `0x${string}`, data: call.data }])
+          await waitForUserOperation(unsponsored, userOpHash)
+        } else {
+          throw err
+        }
+      }
       // 成功后刷新缓存
       invalidate.allowanceUSDC(scaAddress)
     } catch (err) {
@@ -100,8 +135,10 @@ export function AaveDeposit() {
     setTxHash(null)
 
     try {
-      // Step 1: Create smart account
-      const smartAccount = await createAASmartAccount(eoaAddress)
+      // Step 1: Create smart account（可强制自付 gas）
+      const smartAccount = forceUnsponsored
+        ? await createAASmartAccountUnsponsored(eoaAddress)
+        : await createAASmartAccount(eoaAddress)
       const smartAccountAddress = smartAccount.account?.address
 
       if (!smartAccountAddress) {
@@ -111,45 +148,58 @@ export function AaveDeposit() {
       // Step 2: 前置检查（金额/余额/ETH）并得到标准化金额
       const amountInWei = await preflightChecks(smartAccountAddress, amount)
 
-      // Step 3: Create supertransaction (approve + deposit)
+      // Step 3: 构建调用（先判断授权是否足够，足够则只发存款；不足则两步）
       const calls = createAaveDepositSupertransaction(USDC_ADDRESS, amountInWei, smartAccountAddress)
       const approveCall = calls[0]
       const depositCall = calls[1]
+      const hasAllowance = allowance != null && allowance >= amountInWei
 
       // Step 4: Send user operation（若赞助失败则自动回退到自付 gas）
       console.log('Sending user operation...')
       let userOpHash: Hash
       try {
-        userOpHash = await sendUserOperation(smartAccount, calls)
+        if (hasAllowance) {
+          // 直接存款
+          userOpHash = await sendUserOperation(smartAccount, [depositCall])
+        } else {
+          // 两步：先授权再存款（同一个 client，若失败再回退）
+          const u1 = await sendUserOperation(smartAccount, [approveCall])
+          await waitForUserOperation(smartAccount, u1)
+          invalidate.allowanceUSDC(smartAccountAddress)
+          userOpHash = await sendUserOperation(smartAccount, [depositCall])
+        }
       } catch (err) {
         const msg = (err as unknown as { message?: string })?.message || ''
         const isPaymasterFail = msg.includes('alchemy_requestGasAndPaymasterAndData') || msg.includes('paymaster')
         const isSimRevert = msg.includes('execution reverted') || msg.includes('eth_estimateUserOperationGas')
 
-        if (isPaymasterFail) {
+        if (isPaymasterFail && !forceUnsponsored) {
           console.warn('Paymaster 赞助失败，回退为自付 gas 路径重试...')
           // 再做一次 ETH 余额检查
           await preflightChecks(smartAccountAddress, amount)
           const unsponsored = await createAASmartAccountUnsponsored(eoaAddress)
           try {
-            userOpHash = await sendUserOperation(unsponsored, calls)
-          } catch (err2) {
-            const msg2 = (err2 as unknown as { message?: string })?.message || ''
-            const isSimRevert2 = msg2.includes('execution reverted') || msg2.includes('eth_estimateUserOperationGas')
-            if (isSimRevert2) {
-              console.warn('超级交易模拟失败，降级为两步交易（先授权，再存款）...')
-              // 两步执行：Approve -> Deposit
+            if (hasAllowance) {
+              userOpHash = await sendUserOperation(unsponsored, [depositCall])
+            } else {
               const u1 = await sendUserOperation(unsponsored, [approveCall])
               await waitForUserOperation(unsponsored, u1)
               invalidate.allowanceUSDC(smartAccountAddress)
               userOpHash = await sendUserOperation(unsponsored, [depositCall])
-            } else {
-              throw err2
             }
+          } catch (err2) {
+            const msg2 = (err2 as unknown as { message?: string })?.message || ''
+            const isSimRevert2 = msg2.includes('execution reverted') || msg2.includes('eth_estimateUserOperationGas')
+            if (isSimRevert2) {
+              // 若仍模拟失败，则明确提示可能为策略白名单/限额未覆盖目标合约
+              throw new Error(
+                '估算失败：可能是 Gas Manager 策略未覆盖目标合约（USDC/Aave Pool）或限额不足。可改用自付 gas，或调整策略白名单后重试。'
+              )
+            }
+            throw err2
           }
         } else if (isSimRevert) {
-          console.warn('超级交易模拟失败，降级为两步交易（先授权，再存款）...')
-          // 两步执行：Approve -> Deposit（保持当前 client）
+          console.warn('估算阶段回滚，改为两步交易（先授权，再存款）...')
           const u1 = await sendUserOperation(smartAccount, [approveCall])
           await waitForUserOperation(smartAccount, u1)
           invalidate.allowanceUSDC(smartAccountAddress)
@@ -182,13 +232,70 @@ export function AaveDeposit() {
       <h2 className="text-lg font-semibold text-gray-800 mb-4">Aave V3 Deposit (Supertransaction)</h2>
 
       <div className="space-y-4">
+        {/* 赞助健康检查 */}
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-blue-800 font-semibold">赞助健康检查</div>
+            <button
+              onClick={() => {
+                setHcRunning(true)
+                const lines: string[] = []
+                const pass = (ok: boolean) => (ok ? '✅' : '❌')
+
+                const hasPolicy = Boolean(ALCHEMY_GAS_MANAGER_POLICY_ID)
+                lines.push(
+                  `${pass(hasPolicy)} 已配置 Policy ID：${
+                    hasPolicy ? '是' : '否（请在 .env 设置 VITE_ALCHEMY_GAS_MANAGER_POLICY_ID）'
+                  }`
+                )
+
+                const hasAA = Boolean(scaAddress)
+                lines.push(`${pass(hasAA)} 已获取 AA 地址：${hasAA ? scaAddress : '未连接/未就绪'}`)
+
+                // 建议策略白名单
+                lines.push('— 建议将以下地址加入策略：')
+                lines.push(`  • EntryPoint v0.6：${ENTRY_POINT_ADDRESS}`)
+                lines.push(`  • SimpleAccountFactory（如需部署）：${SIMPLE_ACCOUNT_FACTORY_ADDRESS}`)
+                lines.push(`  • USDC（Aave 上架）：${USDC_ADDRESS}`)
+                lines.push(`  • Aave V3 Pool：${AAVE_V3_POOL_ADDRESS}`)
+                lines.push('— 建议允许方法选择器：')
+                lines.push('  • approve(address,uint256)：0x095ea7b3')
+                lines.push('  • supply(address,uint256,address,uint16)：0x617ba037')
+
+                setHcMsg(lines.join('\n'))
+                setHcRunning(false)
+              }}
+              className="px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400"
+              disabled={hcRunning}
+            >
+              {hcRunning ? '检查中…' : '运行检查'}
+            </button>
+          </div>
+          {hcMsg && (
+            <pre className="mt-2 text-xs whitespace-pre-wrap text-blue-900 bg-white/50 p-2 rounded border border-blue-100">
+              {hcMsg}
+            </pre>
+          )}
+          <div className="mt-2 flex items-center gap-2 text-xs text-blue-900">
+            <input
+              id="forceUnsponsored"
+              type="checkbox"
+              checked={forceUnsponsored}
+              onChange={(e) => setForceUnsponsored(e.target.checked)}
+            />
+            <label htmlFor="forceUnsponsored" className="cursor-pointer">
+              强制自付 gas（忽略赞助策略，用于排查赞助失败）
+            </label>
+          </div>
+        </div>
+
         {scaAddress && (
           <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-sm">
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-gray-600">当前 USDC 授权（AA → Aave Pool）</div>
                 <div className="font-mono text-base">
-                  {isAllowLoading || allowance == null ? '查询中…' : `${Number(allowance) / 1e6} USDC`}
+                  {isAllowLoading || allowance == null ? '查询中…' : formatUsdcDisplay(allowance)}
                 </div>
               </div>
               <div className="flex gap-2">
