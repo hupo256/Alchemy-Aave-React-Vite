@@ -15,5 +15,8 @@ export const AAVE_V3_POOL_ADDRESS = '0x6Ae43d3271ff6888e7Fc43Fd7321a503ff738951'
 // USDC on Sepolia
 export const USDC_ADDRESS = '0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238'
 
+// 可选：Aave aUSDC（aToken）合约地址（用于展示 aToken 余额）。如果未知可留空。
+export const AAVE_AUSDC_ADDRESS = import.meta.env.VITE_AAVE_AUSDC_ADDRESS || ''
+
 // Entry Point v0.6
 export const ENTRY_POINT_ADDRESS = '0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789'

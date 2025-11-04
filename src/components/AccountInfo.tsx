@@ -1,6 +1,6 @@
 import { useAccount } from 'wagmi'
 import { useState, useEffect, useCallback } from 'react'
-import { createAASmartAccount } from '@/lib/aa'
+import { createAASmartAccount, isGasSponsoredEnabled } from '@/lib/aa'
 import { getBalance } from '@/lib/balance'
 import { getUsdcBalance } from '@/lib/usdc'
 import type { Address } from 'viem'
@@ -130,6 +130,16 @@ export function AccountInfo() {
 
         <div className="flex-1 min-w-0 bg-gradient-to-br from-blue-50 to-indigo-100 rounded-lg p-6 text-xs text-gray-700 border border-blue-100">
           <div className="font-semibold mb-2 text-blue-700">账户说明</div>
+          <div className="mb-2">
+            <span
+              className={
+                'inline-block text-[11px] px-2 py-1 rounded-full mr-2 ' +
+                (isGasSponsoredEnabled() ? 'bg-green-100 text-green-800' : 'bg-gray-200 text-gray-700')
+              }
+            >
+              赞助状态：{isGasSponsoredEnabled() ? '已启用（Alchemy Gas Manager）' : '未启用'}
+            </span>
+          </div>
           <ul className="list-disc list-inside space-y-1">
             <li>EOA（外部拥有账户）是你钱包的原生地址，由私钥控制。</li>
             <li>AA（Account Abstraction）智能账户是基于 EOA 派生的合约钱包，支持更灵活的操作。</li>

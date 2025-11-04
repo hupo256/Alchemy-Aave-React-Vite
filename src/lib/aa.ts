@@ -42,6 +42,31 @@ export function isGasSponsoredEnabled() {
   return Boolean(ALCHEMY_GAS_MANAGER_POLICY_ID)
 }
 
+// 创建不带 Gas 赞助的 AA 客户端（用于回退）
+export async function createAASmartAccountUnsponsored(_ownerAddress: Address, ownerPrivateKey?: `0x${string}`) {
+  if (!ALCHEMY_API_KEY) {
+    throw new Error('缺少 Alchemy API Key，请在 .env 文件中配置 VITE_ALCHEMY_API_KEY')
+  }
+
+  const owner = ownerPrivateKey
+    ? privateKeyToAccount(ownerPrivateKey)
+    : privateKeyToAccount('0x0000000000000000000000000000000000000000000000000000000000000001')
+  const signer = new LocalAccountSigner(owner)
+
+  try {
+    const client = await createModularAccountAlchemyClient({
+      apiKey: ALCHEMY_API_KEY,
+      chain: sepolia,
+      signer,
+      gasManagerConfig: undefined,
+    })
+    return client
+  } catch (error) {
+    console.error('创建无赞助智能账户客户端失败:', error)
+    throw new Error(`无法创建无赞助智能账户: ${error instanceof Error ? error.message : '未知错误'}`)
+  }
+}
+
 export async function sendUserOperation(
   client: Awaited<ReturnType<typeof createAASmartAccount>>,
   calls: Array<{ to: Address; data: `0x${string}`; value?: bigint }>
