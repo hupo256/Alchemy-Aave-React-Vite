@@ -1,6 +1,6 @@
 import { useAccount } from 'wagmi'
 import { useState } from 'react'
-import { parseUnits, formatUnits, type Hash } from 'viem'
+import { parseUnits, formatUnits, type Hash, isAddress } from 'viem'
 import {
   createAASmartAccount,
   createAASmartAccountUnsponsored,
@@ -8,17 +8,33 @@ import {
   waitForUserOperation,
   isGasSponsoredEnabled,
 } from '@/lib/aa'
-import { createAaveDepositSupertransaction, isAssetListedInAave, diagnoseSupply } from '@/lib/aave'
+import {
+  createAaveDepositSupertransaction,
+  isAssetListedInAave,
+  diagnoseSupply,
+  fetchReservesWithCaps,
+  discoverDataProviderFromPool,
+  type ReserveCapInfo,
+} from '@/lib/aave'
 import {
   USDC_ADDRESS,
   AAVE_V3_POOL_ADDRESS,
   ALCHEMY_GAS_MANAGER_POLICY_ID,
   ENTRY_POINT_ADDRESS,
   SIMPLE_ACCOUNT_FACTORY_ADDRESS,
+  WETH_ADDRESS,
 } from '@/config/constants'
 import { getBalance } from '@/lib/balance'
 import { getUsdcBalance } from '@/lib/usdc'
-import { buildApproveCall, MAX_UINT256 } from '@/lib/erc20'
+import {
+  buildApproveCall,
+  MAX_UINT256,
+  getAllowance,
+  getErc20Balance,
+  getTokenDecimals,
+  getTokenSymbol,
+} from '@/lib/erc20'
+import { buildWethDepositCall } from '@/lib/weth'
 import { useAaAddress, useAllowanceUSDC, useInvalidate, useUsdcBalance, useEthBalance } from '@/lib/queries'
 export function AaveDeposit() {
   const { address: eoaAddress, isConnected } = useAccount()
@@ -28,12 +44,29 @@ export function AaveDeposit() {
   const [error, setError] = useState<string | null>(null)
   const [hcMsg, setHcMsg] = useState<string | null>(null)
   const [hcRunning, setHcRunning] = useState(false)
-  const [forceUnsponsored, setForceUnsponsored] = useState(false)
+  const [forceUnsponsored, setForceUnsponsored] = useState(true)
   const { data: scaAddress } = useAaAddress(isConnected && eoaAddress ? (eoaAddress as `0x${string}`) : undefined)
   const { data: allowance, isFetching: isAllowLoading } = useAllowanceUSDC(scaAddress)
   const { data: aaUsdc } = useUsdcBalance(scaAddress)
   const { data: aaEth } = useEthBalance(scaAddress)
   const invalidate = useInvalidate()
+  // 自定义资产状态
+  const [customToken, setCustomToken] = useState<string>(USDC_ADDRESS)
+  const [customSymbol, setCustomSymbol] = useState<string>('')
+  const [customDecimals, setCustomDecimals] = useState<number>(6)
+  const [customBalance, setCustomBalance] = useState<bigint | null>(null)
+  const [customAllowance, setCustomAllowance] = useState<bigint | null>(null)
+  const [customAmount, setCustomAmount] = useState('')
+  const [loadingTokenInfo, setLoadingTokenInfo] = useState(false)
+
+  // WETH 辅助
+  const [wethAddress, setWethAddress] = useState<string>(WETH_ADDRESS)
+  const [wrapEthAmount, setWrapEthAmount] = useState('')
+  // reserves 列表
+  const [reserves, setReserves] = useState<ReserveCapInfo[] | null>(null)
+  const [loadingReserves, setLoadingReserves] = useState(false)
+  const [dataProviderAddr, setDataProviderAddr] = useState<string>('')
+  const [discoveringProvider, setDiscoveringProvider] = useState(false)
 
   function toReadableError(err: unknown): string {
     const raw =
@@ -261,6 +294,212 @@ export function AaveDeposit() {
     }
   }
 
+  async function fetchCustomTokenInfo() {
+    if (!scaAddress) return
+    const addr = customToken as `0x${string}`
+    if (!isAddress(addr)) {
+      setError('请输入有效的 ERC20 合约地址')
+      return
+    }
+    setLoadingTokenInfo(true)
+    setError(null)
+    try {
+      const [dec, sym, bal, allo] = await Promise.all([
+        getTokenDecimals(addr),
+        getTokenSymbol(addr),
+        getErc20Balance(addr, scaAddress),
+        getAllowance(addr, scaAddress, AAVE_V3_POOL_ADDRESS),
+      ])
+      setCustomDecimals(dec)
+      setCustomSymbol(sym)
+      setCustomBalance(bal)
+      setCustomAllowance(allo)
+    } catch (e) {
+      setError(toReadableError(e))
+    } finally {
+      setLoadingTokenInfo(false)
+    }
+  }
+
+  async function handleApproveCustom(max: boolean) {
+    if (!eoaAddress || !scaAddress) return
+    if (!isAddress(customToken as `0x${string}`)) return setError('无效的资产地址')
+    setError(null)
+    try {
+      const client = forceUnsponsored
+        ? await createAASmartAccountUnsponsored(eoaAddress)
+        : await createAASmartAccount(eoaAddress)
+      const value = max ? MAX_UINT256 : 0n
+      if (!isGasSponsoredEnabled()) {
+        const eth = await getBalance(scaAddress)
+        const min = parseUnits('0.002', 18)
+        if (eth < min) throw new Error('AA ETH 过低，授权操作可能失败，请为 AA 充值或启用 Paymaster')
+      }
+      const call = buildApproveCall(customToken as `0x${string}`, AAVE_V3_POOL_ADDRESS, value)
+      const userOpHash = await sendUserOperation(client, [{ to: call.to as `0x${string}`, data: call.data }])
+      await waitForUserOperation(client, userOpHash)
+      // refresh
+      await fetchCustomTokenInfo()
+    } catch (e) {
+      setError(toReadableError(e))
+    }
+  }
+
+  async function handleDepositCustom() {
+    if (!eoaAddress || !scaAddress) return
+    if (!isAddress(customToken as `0x${string}`)) return setError('无效的资产地址')
+    if (!customAmount || parseFloat(customAmount) <= 0) return
+    setIsDepositing(true)
+    setError(null)
+    setTxHash(null)
+    try {
+      const smartAccount = forceUnsponsored
+        ? await createAASmartAccountUnsponsored(eoaAddress)
+        : await createAASmartAccount(eoaAddress)
+      const smartAccountAddress = smartAccount.account?.address
+      if (!smartAccountAddress) throw new Error('Failed to get smart account address')
+
+      const parsed = parseUnits(customAmount, customDecimals)
+      const bal = customBalance ?? (await getErc20Balance(customToken as `0x${string}`, smartAccountAddress))
+      if (bal < parsed)
+        throw new Error(
+          `余额不足：当前 ${formatUnits(bal, customDecimals)}，拟存入 ${formatUnits(parsed, customDecimals)}`
+        )
+      if (!isGasSponsoredEnabled()) {
+        const min = parseUnits('0.002', 18)
+        const eth = await getBalance(smartAccountAddress)
+        if (eth < min)
+          throw new Error(
+            `AA ETH 余额过低：当前 ${formatUnits(eth, 18)} ETH，建议 ≥ ${formatUnits(min, 18)} ETH，或启用 Paymaster。`
+          )
+      }
+
+      const approve = buildApproveCall(customToken as `0x${string}`, AAVE_V3_POOL_ADDRESS, parsed)
+      const deposit = createAaveDepositSupertransaction(customToken as `0x${string}`, parsed, smartAccountAddress)[1]
+      const hasAllo = (customAllowance ?? 0n) >= parsed
+
+      let userOpHash: Hash
+      try {
+        if (hasAllo) userOpHash = await sendUserOperation(smartAccount, [deposit])
+        else {
+          const u1 = await sendUserOperation(smartAccount, [{ to: approve.to as `0x${string}`, data: approve.data }])
+          await waitForUserOperation(smartAccount, u1)
+          userOpHash = await sendUserOperation(smartAccount, [deposit])
+        }
+      } catch (err) {
+        const msg = (err as { message?: string })?.message || ''
+        const isPaymasterFail = msg.includes('alchemy_requestGasAndPaymasterAndData') || msg.includes('paymaster')
+        if (isPaymasterFail && !forceUnsponsored) {
+          const uns = await createAASmartAccountUnsponsored(eoaAddress)
+          if (hasAllo) userOpHash = await sendUserOperation(uns, [deposit])
+          else {
+            const u1 = await sendUserOperation(uns, [{ to: approve.to as `0x${string}`, data: approve.data }])
+            await waitForUserOperation(uns, u1)
+            userOpHash = await sendUserOperation(uns, [deposit])
+          }
+        } else {
+          throw err
+        }
+      }
+      const tx = await waitForUserOperation(smartAccount, userOpHash)
+      setTxHash(tx)
+      setCustomAmount('')
+      await fetchCustomTokenInfo()
+    } catch (e) {
+      setError(toReadableError(e))
+    } finally {
+      setIsDepositing(false)
+    }
+  }
+
+  async function handleWrapAndSupplyWeth() {
+    if (!eoaAddress || !scaAddress) return
+    if (!wethAddress || !isAddress(wethAddress as `0x${string}`)) return setError('请输入有效的 WETH 地址')
+    if (!wrapEthAmount || parseFloat(wrapEthAmount) <= 0) return
+    setIsDepositing(true)
+    setError(null)
+    setTxHash(null)
+    try {
+      const client = forceUnsponsored
+        ? await createAASmartAccountUnsponsored(eoaAddress)
+        : await createAASmartAccount(eoaAddress)
+      const sca = client.account?.address as `0x${string}`
+      const amountWei = parseUnits(wrapEthAmount, 18)
+
+      // 余额检查（ETH 用于 deposit value）
+      const ethBal = aaEth ?? (await getBalance(sca))
+      if (ethBal < amountWei)
+        throw new Error(`AA ETH 不足，当前 ${formatUnits(ethBal, 18)} ETH，拟包裹 ${wrapEthAmount} ETH`)
+
+      // allowance 检查
+      const allo = await getAllowance(wethAddress as `0x${string}`, sca, AAVE_V3_POOL_ADDRESS)
+      const needApprove = allo < amountWei
+
+      const calls: { to: `0x${string}`; data: `0x${string}`; value?: bigint }[] = []
+      const depositWeth = buildWethDepositCall(wethAddress as `0x${string}`, amountWei)
+      calls.push({ to: depositWeth.to as `0x${string}`, data: depositWeth.data, value: amountWei })
+      if (needApprove) {
+        const zero = buildApproveCall(wethAddress as `0x${string}`, AAVE_V3_POOL_ADDRESS, 0n)
+        const amt = buildApproveCall(wethAddress as `0x${string}`, AAVE_V3_POOL_ADDRESS, amountWei)
+        calls.push({ to: zero.to as `0x${string}`, data: zero.data })
+        calls.push({ to: amt.to as `0x${string}`, data: amt.data })
+      }
+      const supply = createAaveDepositSupertransaction(wethAddress as `0x${string}`, amountWei, sca)[1]
+      calls.push({ to: supply.to as `0x${string}`, data: supply.data, value: supply.value })
+
+      let userOpHash: Hash
+      try {
+        userOpHash = await sendUserOperation(client, calls)
+      } catch (err) {
+        const msg = (err as { message?: string })?.message || ''
+        const isPaymasterFail = msg.includes('alchemy_requestGasAndPaymasterAndData') || msg.includes('paymaster')
+        if (isPaymasterFail && !forceUnsponsored) {
+          const uns = await createAASmartAccountUnsponsored(eoaAddress)
+          userOpHash = await sendUserOperation(uns, calls)
+        } else {
+          throw err
+        }
+      }
+      const tx = await waitForUserOperation(client, userOpHash)
+      setTxHash(tx)
+      setWrapEthAmount('')
+    } catch (e) {
+      setError(toReadableError(e))
+    } finally {
+      setIsDepositing(false)
+    }
+  }
+
+  async function refreshReserves() {
+    setLoadingReserves(true)
+    setError(null)
+    try {
+      const provider =
+        dataProviderAddr && dataProviderAddr !== '0x0000000000000000000000000000000000000000'
+          ? (dataProviderAddr as `0x${string}`)
+          : undefined
+      const data = await fetchReservesWithCaps(provider)
+      setReserves(data)
+    } catch (e) {
+      setError(toReadableError(e))
+    } finally {
+      setLoadingReserves(false)
+    }
+  }
+
+  async function autoDiscoverProvider() {
+    setDiscoveringProvider(true)
+    setError(null)
+    try {
+      const addr = await discoverDataProviderFromPool()
+      setDataProviderAddr(addr)
+    } catch (e) {
+      setError(toReadableError(e))
+    } finally {
+      setDiscoveringProvider(false)
+    }
+  }
+
   if (!isConnected) return null
 
   return (
@@ -333,6 +572,196 @@ export function AaveDeposit() {
               强制自付 gas（忽略赞助策略，用于排查赞助失败）
             </label>
           </div>
+        </div>
+
+        {/* 高级：自定义资产 + WETH 包裹 */}
+        <div className="bg-purple-50 border border-purple-200 rounded-lg p-4 text-sm">
+          <div className="flex items-center justify-between">
+            <div className="text-purple-800 font-semibold">高级：自定义资产 + WETH 一键包裹并供给</div>
+          </div>
+          <div className="mt-3 grid md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <div className="text-xs text-gray-600">资产地址（ERC20）</div>
+              <input
+                value={customToken}
+                onChange={(e) => setCustomToken(e.target.value)}
+                placeholder="0x..."
+                className="w-full px-3 py-2 border rounded"
+              />
+              <div className="flex gap-2">
+                <button
+                  onClick={fetchCustomTokenInfo}
+                  disabled={!scaAddress || loadingTokenInfo}
+                  className="px-3 py-2 bg-purple-600 text-white rounded disabled:bg-gray-400"
+                >
+                  读取信息
+                </button>
+                <button
+                  onClick={() => handleApproveCustom(true)}
+                  disabled={!scaAddress}
+                  className="px-3 py-2 bg-blue-500 text-white rounded disabled:bg-gray-400"
+                >
+                  授权 Max
+                </button>
+                <button
+                  onClick={() => handleApproveCustom(false)}
+                  disabled={!scaAddress}
+                  className="px-3 py-2 bg-gray-200 text-gray-800 rounded disabled:bg-gray-300"
+                >
+                  清零授权
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  符号：<span className="font-mono">{customSymbol || '-'}</span>
+                </div>
+                <div>
+                  精度：<span className="font-mono">{customDecimals}</span>
+                </div>
+                <div>
+                  余额：
+                  <span className="font-mono">
+                    {customBalance == null ? '--' : formatUnits(customBalance, customDecimals)}
+                  </span>
+                </div>
+                <div>
+                  授权：
+                  <span className="font-mono">
+                    {customAllowance == null ? '--' : formatUnits(customAllowance, customDecimals)}
+                  </span>
+                </div>
+              </div>
+              <div className="mt-2">
+                <label className="block text-xs text-gray-600 mb-1">存款金额（按该资产精度）</label>
+                <input
+                  type="number"
+                  value={customAmount}
+                  onChange={(e) => setCustomAmount(e.target.value)}
+                  placeholder="0.0"
+                  step="0.0001"
+                  className="w-full px-3 py-2 border rounded"
+                />
+                <button
+                  onClick={handleDepositCustom}
+                  disabled={!customAmount}
+                  className="mt-2 w-full px-3 py-2 bg-green-600 text-white rounded disabled:bg-gray-400"
+                >
+                  Deposit 自定义资产到 Aave
+                </button>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <div className="text-xs text-gray-600">WETH 地址</div>
+              <input
+                value={wethAddress}
+                onChange={(e) => setWethAddress(e.target.value)}
+                placeholder="0x...（可从 .env 填入）"
+                className="w-full px-3 py-2 border rounded"
+              />
+              <div className="text-xs text-gray-600">包裹并存入的 ETH 金额</div>
+              <input
+                type="number"
+                value={wrapEthAmount}
+                onChange={(e) => setWrapEthAmount(e.target.value)}
+                placeholder="0.0"
+                step="0.001"
+                className="w-full px-3 py-2 border rounded"
+              />
+              <button
+                onClick={handleWrapAndSupplyWeth}
+                disabled={!wrapEthAmount}
+                className="w-full px-3 py-2 bg-indigo-600 text-white rounded disabled:bg-gray-400"
+              >
+                一键包裹 ETH → WETH 并存入 Aave
+              </button>
+              <div className="text-[11px] text-gray-500">
+                此按钮会在一个 UserOperation 中完成 WETH.deposit()（携带 value）、必要的授权以及 Aave 的 supply。
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Aave 市场资产清单（含 Supply Cap） */}
+        <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-gray-800 font-semibold">Aave 资产清单（含 Supply Cap 状态）</div>
+            <div className="flex items-center gap-2">
+              <input
+                value={dataProviderAddr}
+                onChange={(e) => setDataProviderAddr(e.target.value.trim())}
+                placeholder="Protocol Data Provider 地址（可留空自动发现）"
+                className="w-[360px] px-3 py-1.5 border rounded"
+              />
+              <button
+                onClick={autoDiscoverProvider}
+                disabled={discoveringProvider}
+                className="px-3 py-1.5 bg-white border rounded hover:bg-gray-50 disabled:bg-gray-200"
+              >
+                {discoveringProvider ? '发现中…' : '自动发现'}
+              </button>
+              <button
+                onClick={refreshReserves}
+                disabled={loadingReserves}
+                className="px-3 py-1.5 bg-gray-800 text-white rounded disabled:bg-gray-400"
+              >
+                {loadingReserves ? '加载中…' : '刷新清单'}
+              </button>
+            </div>
+          </div>
+          {reserves && (
+            <div className="mt-3 grid md:grid-cols-2 gap-2">
+              {reserves.map((r) => {
+                const sym = r.symbol ?? 'UNKNOWN'
+                const cap = r.supplyCap
+                const cur = r.totalSupply
+                const haveCap = cap != null && cap > 0n
+                const ratio = haveCap && cur != null ? Number(cur) / Number(cap) : null
+                const status = haveCap && cur != null ? (cur >= cap ? '已满' : '可供给') : '未知'
+                const pillCls =
+                  status === '已满'
+                    ? 'bg-red-100 text-red-800'
+                    : status === '可供给'
+                    ? 'bg-green-100 text-green-800'
+                    : 'bg-gray-200 text-gray-700'
+                return (
+                  <div key={r.asset} className="rounded border border-gray-200 p-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <div className="font-mono truncate">
+                        {sym} — {r.asset}
+                      </div>
+                      <span className={`px-1.5 py-0.5 rounded ${pillCls}`}>{status}</span>
+                    </div>
+                    <div className="mt-1 text-[11px] text-gray-600 grid grid-cols-2 gap-1">
+                      <div>decimals: {r.decimals ?? '-'}</div>
+                      <div>
+                        aToken: <span className="font-mono truncate">{r.aToken ?? '-'}</span>
+                      </div>
+                      <div>
+                        当前供应（aToken totalSupply）:{' '}
+                        <span className="font-mono">
+                          {cur != null && r.decimals != null ? formatUnits(cur, r.decimals) : '--'}
+                        </span>
+                      </div>
+                      <div>
+                        Supply Cap:{' '}
+                        <span className="font-mono">
+                          {cap != null && r.decimals != null ? formatUnits(cap, r.decimals) : '--'}
+                        </span>
+                      </div>
+                      {ratio != null && haveCap && <div className="col-span-2">占比：{(ratio * 100).toFixed(2)}%</div>}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          {!reserves && (
+            <div className="mt-2 text-[11px] text-gray-600">
+              点击“刷新清单”列出当前市场的上架资产。若未在 .env 配置
+              VITE_AAVE_PROTOCOL_DATA_PROVIDER_ADDRESS，可点击“自动发现”获取 Provider；否则将无法精确读取 Supply
+              Cap，仅显示基础信息。
+            </div>
+          )}
         </div>
 
         {scaAddress && (

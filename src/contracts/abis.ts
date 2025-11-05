@@ -44,6 +44,13 @@ export const AAVE_POOL_ABI = [
     type: 'function',
   },
   {
+    inputs: [],
+    name: 'ADDRESSES_PROVIDER',
+    outputs: [{ name: '', type: 'address' }],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
     inputs: [
       { name: 'asset', type: 'address' },
       { name: 'amount', type: 'uint256' },
@@ -77,6 +84,53 @@ export const AAVE_POOL_ABI = [
       { name: 'ltv', type: 'uint256' },
       { name: 'healthFactor', type: 'uint256' },
     ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+] as const
+
+// Minimal WETH9 ABI
+export const WETH_ABI = [
+  {
+    inputs: [],
+    name: 'deposit',
+    outputs: [],
+    stateMutability: 'payable',
+    type: 'function',
+  },
+] as const
+
+// Aave Protocol Data Provider (subset)
+export const AAVE_PROTOCOL_DATA_PROVIDER_ABI = [
+  {
+    inputs: [{ name: 'asset', type: 'address' }],
+    name: 'getReserveTokensAddresses',
+    outputs: [
+      { name: 'aTokenAddress', type: 'address' },
+      { name: 'stableDebtTokenAddress', type: 'address' },
+      { name: 'variableDebtTokenAddress', type: 'address' },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+  {
+    inputs: [{ name: 'asset', type: 'address' }],
+    name: 'getReserveCaps',
+    outputs: [
+      { name: 'borrowCap', type: 'uint256' },
+      { name: 'supplyCap', type: 'uint256' },
+    ],
+    stateMutability: 'view',
+    type: 'function',
+  },
+] as const
+
+// Aave Addresses Provider (subset)
+export const AAVE_ADDRESSES_PROVIDER_ABI = [
+  {
+    inputs: [],
+    name: 'getPoolDataProvider',
+    outputs: [{ name: '', type: 'address' }],
     stateMutability: 'view',
     type: 'function',
   },

@@ -68,3 +68,54 @@ export async function getErc20Balance(token: Address, owner: Address): Promise<b
     args: [owner],
   }) as Promise<bigint>
 }
+
+export async function getTokenDecimals(token: Address): Promise<number> {
+  return publicClient.readContract({
+    address: token,
+    abi: [
+      {
+        name: 'decimals',
+        type: 'function',
+        stateMutability: 'view',
+        inputs: [],
+        outputs: [{ name: '', type: 'uint8' }],
+      },
+    ] as const,
+    functionName: 'decimals',
+    args: [],
+  }) as Promise<number>
+}
+
+export async function getTokenSymbol(token: Address): Promise<string> {
+  return publicClient.readContract({
+    address: token,
+    abi: [
+      {
+        name: 'symbol',
+        type: 'function',
+        stateMutability: 'view',
+        inputs: [],
+        outputs: [{ name: '', type: 'string' }],
+      },
+    ] as const,
+    functionName: 'symbol',
+    args: [],
+  }) as Promise<string>
+}
+
+export async function getTotalSupply(token: Address): Promise<bigint> {
+  return publicClient.readContract({
+    address: token,
+    abi: [
+      {
+        name: 'totalSupply',
+        type: 'function',
+        stateMutability: 'view',
+        inputs: [],
+        outputs: [{ name: '', type: 'uint256' }],
+      },
+    ] as const,
+    functionName: 'totalSupply',
+    args: [],
+  }) as Promise<bigint>
+}

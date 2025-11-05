@@ -21,3 +21,11 @@ export const AAVE_AUSDC_ADDRESS = import.meta.env.VITE_AAVE_AUSDC_ADDRESS || ''
 
 // Entry Point v0.6
 export const ENTRY_POINT_ADDRESS = '0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789'
+
+// Optional: WETH address on current chain (Sepolia). If not provided, user can input in UI.
+export const WETH_ADDRESS = (import.meta.env.VITE_WETH_ADDRESS || '0xdd13E55209Fd76AfE204dBda4007C227904f0a81').trim()
+
+// Optional: Aave Protocol Data Provider (for reading caps & aToken addresses)
+export const AAVE_PROTOCOL_DATA_PROVIDER_ADDRESS = (
+  import.meta.env.VITE_AAVE_PROTOCOL_DATA_PROVIDER_ADDRESS || ''
+).trim()
