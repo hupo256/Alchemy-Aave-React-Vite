@@ -23,7 +23,7 @@ function formatAllowance(b?: bigint | null) {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md bg-gray-50 border border-gray-100 p-2">
+    <div className="rounded-md bg-gray-50 border border-gray-100 p-2 px-4">
       <div className="text-[10px] text-gray-500 mb-0.5">{label}</div>
       <div className="text-xs font-mono text-gray-800 truncate">{value}</div>
     </div>
@@ -52,7 +52,7 @@ export function StatusBar() {
       <div className="w-full rounded-xl border border-gray-200 bg-white p-4">
         <div className="">
           {/* EOA 分块 */}
-          <div className="rounded-lg border border-gray-100 p-3">
+          {/* <div className="rounded-lg border border-gray-100 p-3">
             <div className="flex items-center justify-between mb-2">
               <h4 className="text-xs font-semibold text-gray-700">EOA 钱包</h4>
             </div>
@@ -60,11 +60,11 @@ export function StatusBar() {
               <Stat label="EOA ETH" value={formatEth(eoaEth ?? null)} />
               <Stat label="EOA USDC" value={formatUsdc(eoaUsdc ?? null)} />
             </div>
-          </div>
+          </div> */}
 
           {/* AA 分块 */}
           <div className="rounded-lg border border-gray-100 p-3">
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-6 mb-2">
               <div className="flex items-center gap-2">
                 <h4 className="text-xs font-semibold text-gray-700">AA 智能账户</h4>
                 <span
@@ -76,20 +76,22 @@ export function StatusBar() {
                   {isGasSponsoredEnabled() ? '赞助开启' : '未赞助'}
                 </span>
               </div>
+
+              {sca && (
+                <div className="text-[10px] text-gray-400 truncate">
+                  AA 地址：<span className="font-mono">{sca}</span>
+                  <button
+                    className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 hover:bg-gray-200"
+                    onClick={() => navigator.clipboard?.writeText(sca)}
+                    title="复制地址"
+                  >
+                    复制
+                  </button>
+                </div>
+              )}
             </div>
-            {sca && (
-              <div className="text-[10px] text-gray-400 mb-2 truncate">
-                AA 地址：<span className="font-mono">{sca}</span>
-                <button
-                  className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 hover:bg-gray-200"
-                  onClick={() => navigator.clipboard?.writeText(sca)}
-                  title="复制地址"
-                >
-                  复制
-                </button>
-              </div>
-            )}
-            <div className="grid grid-cols-2 gap-2">
+
+            <div className="flex gap-2">
               <Stat label="AA ETH" value={formatEth(aaEth ?? null)} />
               <Stat label="AA USDC" value={formatUsdc(aaUsdc ?? null)} />
               <Stat label="USDC 授权" value={formatAllowance(aaAllowance)} />

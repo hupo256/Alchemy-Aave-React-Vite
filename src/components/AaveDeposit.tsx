@@ -8,7 +8,7 @@ import {
   waitForUserOperation,
   isGasSponsoredEnabled,
 } from '@/lib/aa'
-import { createAaveDepositSupertransaction } from '@/lib/aave'
+import { createAaveDepositSupertransaction, isAssetListedInAave, diagnoseSupply } from '@/lib/aave'
 import {
   USDC_ADDRESS,
   AAVE_V3_POOL_ADDRESS,
@@ -38,6 +38,10 @@ export function AaveDeposit() {
   function toReadableError(err: unknown): string {
     const raw =
       typeof err === 'object' && err && 'message' in err ? String((err as { message?: string }).message) : String(err)
+    // Aave 常见错误码友好化：'51' = SUPPLY_CAP_EXCEEDED
+    if (/\breason:\s*51\b/.test(raw) || raw.includes('SUPPLY_CAP_EXCEEDED')) {
+      return 'Aave 拒绝存款：该资产的 Supply Cap（供给上限）已满，暂不接受新的存款。请改用其它资产/市场，或稍后再试。'
+    }
     if (raw.includes('execution reverted')) {
       return '链上模拟失败（execution reverted）：请检查 AA ETH 余额、USDC 余额/小数位与合约地址是否正确。若未启用 Paymaster，请为 AA 充值少量 ETH。'
     }
@@ -182,7 +186,13 @@ export function AaveDeposit() {
             if (hasAllowance) {
               userOpHash = await sendUserOperation(unsponsored, [depositCall])
             } else {
-              const u1 = await sendUserOperation(unsponsored, [approveCall])
+              // 无赞助重试时，同样使用安全授权（先 0 再 amount）
+              const approveZero = buildApproveCall(USDC_ADDRESS, AAVE_V3_POOL_ADDRESS, 0n)
+              const approveAmount = buildApproveCall(USDC_ADDRESS, AAVE_V3_POOL_ADDRESS, amountInWei)
+              const u1 = await sendUserOperation(unsponsored, [
+                { to: approveZero.to as `0x${string}`, data: approveZero.data },
+                { to: approveAmount.to as `0x${string}`, data: approveAmount.data },
+              ])
               await waitForUserOperation(unsponsored, u1)
               invalidate.allowanceUSDC(smartAccountAddress)
               userOpHash = await sendUserOperation(unsponsored, [depositCall])
@@ -199,11 +209,37 @@ export function AaveDeposit() {
             throw err2
           }
         } else if (isSimRevert) {
-          console.warn('估算阶段回滚，改为两步交易（先授权，再存款）...')
-          const u1 = await sendUserOperation(smartAccount, [approveCall])
-          await waitForUserOperation(smartAccount, u1)
-          invalidate.allowanceUSDC(smartAccountAddress)
-          userOpHash = await sendUserOperation(smartAccount, [depositCall])
+          console.warn('估算阶段回滚，改为两步交易（安全授权→存款）...')
+          try {
+            // 安全授权：先清零再设置到目标额度，兼容少数代币的授权修改限制
+            const approveZero = buildApproveCall(USDC_ADDRESS, AAVE_V3_POOL_ADDRESS, 0n)
+            const approveAmount = buildApproveCall(USDC_ADDRESS, AAVE_V3_POOL_ADDRESS, amountInWei)
+            const u1 = await sendUserOperation(smartAccount, [
+              { to: approveZero.to as `0x${string}`, data: approveZero.data },
+              { to: approveAmount.to as `0x${string}`, data: approveAmount.data },
+            ])
+            await waitForUserOperation(smartAccount, u1)
+            invalidate.allowanceUSDC(smartAccountAddress)
+            userOpHash = await sendUserOperation(smartAccount, [depositCall])
+          } catch (err3) {
+            // 若两步仍失败，尝试判断是否为资产未上架导致
+            const listed = await isAssetListedInAave(USDC_ADDRESS as `0x${string}`)
+            if (!listed) {
+              throw new Error(
+                'Aave 市场中未找到当前 USDC 资产（未上架/不同地址），请核对 USDC_ADDRESS 是否为 Aave Sepolia 市场所用代币。'
+              )
+            }
+            // 进一步诊断：直接模拟 supply，捕获具体 revert reason
+            const diag = await diagnoseSupply(
+              USDC_ADDRESS as `0x${string}`,
+              amountInWei,
+              smartAccountAddress as `0x${string}`
+            )
+            if (!diag.ok) {
+              throw new Error('模拟 supply 失败：' + diag.message)
+            }
+            throw err3
+          }
         } else {
           throw err
         }
@@ -262,8 +298,18 @@ export function AaveDeposit() {
                 lines.push('  • approve(address,uint256)：0x095ea7b3')
                 lines.push('  • supply(address,uint256,address,uint16)：0x617ba037')
 
-                setHcMsg(lines.join('\n'))
-                setHcRunning(false)
+                // 动态校验：USDC 是否被 Aave 池列为可用资产
+                ;(async () => {
+                  try {
+                    const listed = await isAssetListedInAave(USDC_ADDRESS as `0x${string}`)
+                    lines.push(`${pass(listed)} Aave 资产已上架（USDC 是否在 reservesList 中）`)
+                  } catch {
+                    lines.push('❓ 无法从链上读取 reservesList（RPC/网络问题）')
+                  } finally {
+                    setHcMsg(lines.join('\n'))
+                    setHcRunning(false)
+                  }
+                })()
               }}
               className="px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400"
               disabled={hcRunning}
