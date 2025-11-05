@@ -52,15 +52,16 @@ export function StatusBar() {
       <div className="w-full rounded-xl border border-gray-200 bg-white p-4">
         <div className="">
           {/* EOA 分块 */}
-          {/* <div className="rounded-lg border border-gray-100 p-3">
-            <div className="flex items-center justify-between mb-2">
+          <div className="rounded-lg border border-gray-100 p-3">
+            <div className="flex items-center gap-4 mb-2">
               <h4 className="text-xs font-semibold text-gray-700">EOA 钱包</h4>
+              <span className="text-[10px] text-gray-400 truncate font-mono">{eoaAddress}</span>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex gap-2">
               <Stat label="EOA ETH" value={formatEth(eoaEth ?? null)} />
               <Stat label="EOA USDC" value={formatUsdc(eoaUsdc ?? null)} />
             </div>
-          </div> */}
+          </div>
 
           {/* AA 分块 */}
           <div className="rounded-lg border border-gray-100 p-3">

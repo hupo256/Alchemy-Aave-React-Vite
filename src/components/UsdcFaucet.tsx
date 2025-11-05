@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react'
 import { useAccount } from 'wagmi'
 import { getUsdcBalance } from '@/lib/usdc'
+import { useWriteContract } from 'wagmi'
+import { AAVE_FAUCET_ADDRESS, aaveFaucetAbi } from '@/config/faucet'
+import { USDC_ADDRESS } from '@/config/constants'
 import type { Address } from 'viem'
 
 /*
@@ -43,28 +46,27 @@ export function UsdcFaucet({ aaAddress }: { aaAddress: Address | null }) {
       .finally(() => setLoading(false))
   }, [aaAddress, claiming])
 
-  // 领取 USDC
+  // 领取 USDC（Aave Faucet mint）
+  const { writeContractAsync } = useWriteContract()
   async function claimUsdc() {
     if (!aaAddress) return
     setClaiming(true)
     setError(null)
     setSuccess(null)
     try {
-      // 这里假设水龙头合约有 claim(address) 方法
-      // 实际项目中应通过 wagmi/viem 的 writeContract 发送交易
-      // 这里只做伪代码演示
-      // await writeContract({
-      //   address: FAUCET_CONTRACT,
-      //   abi: faucetAbi,
-      //   functionName: 'claim',
-      //   args: [aaAddress],
-      // })
-      setTimeout(() => {
-        setSuccess('领取成功（模拟）！请稍后刷新余额。')
-        setClaiming(false)
-      }, 1500)
+      await writeContractAsync({
+        address: AAVE_FAUCET_ADDRESS,
+        abi: aaveFaucetAbi,
+        functionName: 'mint',
+        args: [USDC_ADDRESS, aaAddress],
+      })
+      // 领取成功后自动刷新余额
+      const newBal = await getUsdcBalance(aaAddress)
+      setUsdc(newBal)
+      setSuccess('领取成功！USDC 已到账。')
     } catch (err) {
       setError('领取失败，请检查网络或稍后重试。')
+    } finally {
       setClaiming(false)
     }
   }
@@ -84,7 +86,7 @@ export function UsdcFaucet({ aaAddress }: { aaAddress: Address | null }) {
       </button>
       {success && <div className="text-green-600 mt-2 text-sm">{success}</div>}
       {error && <div className="text-red-600 mt-2 text-sm">{error}</div>}
-      <div className="text-xs text-gray-400 mt-2">* 领取功能为演示，需替换为真实水龙头合约和链上交互代码。</div>
+      <div className="text-xs text-gray-400 mt-2">* 领取功能已接入 Aave Faucet 合约，若失败请检查网络或额度。</div>
     </div>
   )
 }
