@@ -1,5 +1,8 @@
 import { useAccount } from 'wagmi'
 import { useState } from 'react'
+import { SponsorHealthCheck } from './SponsorHealthCheck'
+import { AaveReservesList } from './AaveReservesList'
+import { UsdcAllowancePanel } from './UsdcAllowancePanel'
 import { parseUnits, formatUnits, type Hash } from 'viem'
 import {
   createAASmartAccount,
@@ -16,14 +19,7 @@ import {
   discoverDataProviderFromPool,
   type ReserveCapInfo,
 } from '@/lib/aave'
-import {
-  USDC_ADDRESS,
-  AAVE_V3_POOL_ADDRESS,
-  ALCHEMY_GAS_MANAGER_POLICY_ID,
-  ENTRY_POINT_ADDRESS,
-  SIMPLE_ACCOUNT_FACTORY_ADDRESS,
-  WETH_ADDRESS,
-} from '@/config/constants'
+import { USDC_ADDRESS, AAVE_V3_POOL_ADDRESS, WETH_ADDRESS } from '@/config/constants'
 import { getBalance } from '@/lib/balance'
 import { getUsdcBalance } from '@/lib/usdc'
 import { buildApproveCall, MAX_UINT256, getAllowance } from '@/lib/erc20'
@@ -147,8 +143,6 @@ export function AaveDeposit() {
       invalidate.allowanceUSDC(scaAddress)
     } catch (err) {
       setError(toReadableError(err))
-    } finally {
-      // no-op
     }
   }
 
@@ -389,184 +383,33 @@ export function AaveDeposit() {
       <h2 className="text-lg font-semibold text-gray-800 mb-4">Aave V3 Deposit (Supertransaction)</h2>
 
       <div className="space-y-4">
-        {/* 赞助健康检查 */}
-        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-sm">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-blue-800 font-semibold">赞助健康检查</div>
-            <button
-              onClick={() => {
-                setHcRunning(true)
-                const lines: string[] = []
-                const pass = (ok: boolean) => (ok ? '✅' : '❌')
+        <SponsorHealthCheck
+          scaAddress={scaAddress}
+          hcMsg={hcMsg}
+          hcRunning={hcRunning}
+          setHcMsg={setHcMsg}
+          setHcRunning={setHcRunning}
+          forceUnsponsored={forceUnsponsored}
+          setForceUnsponsored={setForceUnsponsored}
+        />
 
-                const hasPolicy = Boolean(ALCHEMY_GAS_MANAGER_POLICY_ID)
-                lines.push(
-                  `${pass(hasPolicy)} 已配置 Policy ID：${
-                    hasPolicy ? '是' : '否（请在 .env 设置 VITE_ALCHEMY_GAS_MANAGER_POLICY_ID）'
-                  }`
-                )
-
-                const hasAA = Boolean(scaAddress)
-                lines.push(`${pass(hasAA)} 已获取 AA 地址：${hasAA ? scaAddress : '未连接/未就绪'}`)
-
-                // 建议策略白名单
-                lines.push('— 建议将以下地址加入策略：')
-                lines.push(`  • EntryPoint v0.6：${ENTRY_POINT_ADDRESS}`)
-                lines.push(`  • SimpleAccountFactory（如需部署）：${SIMPLE_ACCOUNT_FACTORY_ADDRESS}`)
-                lines.push(`  • USDC（Aave 上架）：${USDC_ADDRESS}`)
-                lines.push(`  • Aave V3 Pool：${AAVE_V3_POOL_ADDRESS}`)
-                lines.push('— 建议允许方法选择器：')
-                lines.push('  • approve(address,uint256)：0x095ea7b3')
-                lines.push('  • supply(address,uint256,address,uint16)：0x617ba037')
-
-                // 动态校验：USDC 是否被 Aave 池列为可用资产
-                ;(async () => {
-                  try {
-                    const listed = await isAssetListedInAave(USDC_ADDRESS as `0x${string}`)
-                    lines.push(`${pass(listed)} Aave 资产已上架（USDC 是否在 reservesList 中）`)
-                  } catch {
-                    lines.push('❓ 无法从链上读取 reservesList（RPC/网络问题）')
-                  } finally {
-                    setHcMsg(lines.join('\n'))
-                    setHcRunning(false)
-                  }
-                })()
-              }}
-              className="px-3 py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400"
-              disabled={hcRunning}
-            >
-              {hcRunning ? '检查中…' : '运行检查'}
-            </button>
-          </div>
-          {hcMsg && (
-            <pre className="mt-2 text-xs whitespace-pre-wrap text-blue-900 bg-white/50 p-2 rounded border border-blue-100">
-              {hcMsg}
-            </pre>
-          )}
-          <div className="mt-2 flex items-center gap-2 text-xs text-blue-900">
-            <input
-              id="forceUnsponsored"
-              type="checkbox"
-              checked={forceUnsponsored}
-              onChange={(e) => setForceUnsponsored(e.target.checked)}
-            />
-            <label htmlFor="forceUnsponsored" className="cursor-pointer">
-              强制自付 gas（忽略赞助策略，用于排查赞助失败）
-            </label>
-          </div>
-        </div>
-
-        {/* Aave 市场资产清单（含 Supply Cap） */}
-        <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-sm">
-          <div className="flex items-center justify-between gap-2">
-            <div className="text-gray-800 font-semibold">Aave 资产清单（含 Supply Cap 状态）</div>
-            <div className="flex items-center gap-2">
-              <input
-                value={dataProviderAddr}
-                onChange={(e) => setDataProviderAddr(e.target.value.trim())}
-                placeholder="Protocol Data Provider 地址（可留空自动发现）"
-                className="w-[360px] px-3 py-1.5 border rounded"
-              />
-              <button
-                onClick={autoDiscoverProvider}
-                disabled={discoveringProvider}
-                className="px-3 py-1.5 bg-white border rounded hover:bg-gray-50 disabled:bg-gray-200"
-              >
-                {discoveringProvider ? '发现中…' : '自动发现'}
-              </button>
-              <button
-                onClick={refreshReserves}
-                disabled={loadingReserves}
-                className="px-3 py-1.5 bg-gray-800 text-white rounded disabled:bg-gray-400"
-              >
-                {loadingReserves ? '加载中…' : '刷新清单'}
-              </button>
-            </div>
-          </div>
-          {reserves && (
-            <div className="mt-3 grid md:grid-cols-2 gap-2">
-              {reserves.map((r) => {
-                const sym = r.symbol ?? 'UNKNOWN'
-                const cap = r.supplyCap
-                const cur = r.totalSupply
-                const haveCap = cap != null && cap > 0n
-                const ratio = haveCap && cur != null ? Number(cur) / Number(cap) : null
-                const status = haveCap && cur != null ? (cur >= cap ? '已满' : '可供给') : '未知'
-                const pillCls =
-                  status === '已满'
-                    ? 'bg-red-100 text-red-800'
-                    : status === '可供给'
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-gray-200 text-gray-700'
-                return (
-                  <div key={r.asset} className="rounded border border-gray-200 p-2">
-                    <div className="flex items-center justify-between text-xs">
-                      <div className="font-mono truncate">
-                        {sym} — {r.asset}
-                      </div>
-                      <span className={`px-1.5 py-0.5 rounded ${pillCls}`}>{status}</span>
-                    </div>
-                    <div className="mt-1 text-[11px] text-gray-600 grid grid-cols-2 gap-1">
-                      <div>decimals: {r.decimals ?? '-'}</div>
-                      <div>
-                        aToken: <span className="font-mono truncate">{r.aToken ?? '-'}</span>
-                      </div>
-                      <div>
-                        当前供应（aToken totalSupply）:{' '}
-                        <span className="font-mono">
-                          {cur != null && r.decimals != null ? formatUnits(cur, r.decimals) : '--'}
-                        </span>
-                      </div>
-                      <div>
-                        Supply Cap:{' '}
-                        <span className="font-mono">
-                          {cap != null && r.decimals != null ? formatUnits(cap, r.decimals) : '--'}
-                        </span>
-                      </div>
-                      {ratio != null && haveCap && <div className="col-span-2">占比：{(ratio * 100).toFixed(2)}%</div>}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-          {!reserves && (
-            <div className="mt-2 text-[11px] text-gray-600">
-              点击“刷新清单”列出当前市场的上架资产。若未在 .env 配置
-              VITE_AAVE_PROTOCOL_DATA_PROVIDER_ADDRESS，可点击“自动发现”获取 Provider；否则将无法精确读取 Supply
-              Cap，仅显示基础信息。
-            </div>
-          )}
-        </div>
+        <AaveReservesList
+          reserves={reserves}
+          loadingReserves={loadingReserves}
+          dataProviderAddr={dataProviderAddr}
+          setDataProviderAddr={setDataProviderAddr}
+          discoveringProvider={discoveringProvider}
+          autoDiscoverProvider={autoDiscoverProvider}
+          refreshReserves={refreshReserves}
+        />
 
         {scaAddress && (
-          <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-gray-600">当前 USDC 授权（AA → Aave Pool）</div>
-                <div className="font-mono text-base">
-                  {isAllowLoading || allowance == null ? '查询中…' : formatUsdcDisplay(allowance)}
-                </div>
-              </div>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => handleApprove(true)}
-                  disabled={isAllowLoading}
-                  className="px-3 py-2 bg-blue-500 text-white rounded hover:bg-blue-600 disabled:bg-gray-400"
-                >
-                  一键授权（Max）
-                </button>
-                <button
-                  onClick={() => handleApprove(false)}
-                  disabled={isAllowLoading}
-                  className="px-3 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 disabled:bg-gray-300"
-                >
-                  重置授权（清零）
-                </button>
-              </div>
-            </div>
-            <div className="text-xs text-gray-500 mt-2">* 存款时也会自动处理授权，但你可在此手动预先管理授权额度。</div>
-          </div>
+          <UsdcAllowancePanel
+            isAllowLoading={isAllowLoading}
+            allowance={allowance}
+            formatUsdcDisplay={formatUsdcDisplay}
+            handleApprove={handleApprove}
+          />
         )}
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-2">Amount (USDC)</label>
