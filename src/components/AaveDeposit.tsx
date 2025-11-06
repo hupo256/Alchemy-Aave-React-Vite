@@ -46,6 +46,10 @@ export function AaveDeposit() {
   const invalidate = useInvalidate()
   // 仅保留必要状态；提供 WETH 备选入金路径以绕过 USDC Supply Cap 满额
   const [wrapEthAmount, setWrapEthAmount] = useState('')
+  const [detectedWeth, setDetectedWeth] = useState<string>('')
+  const [detectingWeth, setDetectingWeth] = useState(false)
+  // 允许在本次会话中临时覆盖 WETH 地址
+  const [currentWethAddress, setCurrentWethAddress] = useState<string>(WETH_ADDRESS)
   // reserves 列表
   const [reserves, setReserves] = useState<ReserveCapInfo[] | null>(null)
   const [loadingReserves, setLoadingReserves] = useState(false)
@@ -292,6 +296,14 @@ export function AaveDeposit() {
       const sca = client.account?.address as `0x${string}`
       const amountWei = parseUnits(wrapEthAmount, 18)
 
+      // 检查 WETH 是否确实在 Aave 池中上架
+      const listed = await isAssetListedInAave(currentWethAddress as `0x${string}`)
+      if (!listed) {
+        throw new Error(
+          '当前配置的 WETH 未在 Aave 市场中上架，请在“资产清单”中确认 WETH 地址，并在 .env 设置 VITE_WETH_ADDRESS 后重试。你也可以先点击“一键识别 WETH”并用本次会话地址尝试。'
+        )
+      }
+
       // 包裹 WETH 需要等额 ETH 作为 value
       const ethBal = aaEth ?? (await getBalance(sca))
       if (ethBal < amountWei) {
@@ -299,19 +311,19 @@ export function AaveDeposit() {
       }
 
       // allowance 检查（WETH -> AavePool）
-      const allo = await getAllowance(WETH_ADDRESS as `0x${string}`, sca, AAVE_V3_POOL_ADDRESS)
+      const allo = await getAllowance(currentWethAddress as `0x${string}`, sca, AAVE_V3_POOL_ADDRESS)
       const needApprove = allo < amountWei
 
       const calls: { to: `0x${string}`; data: `0x${string}`; value?: bigint }[] = []
-      const wethDeposit = buildWethDepositCall(WETH_ADDRESS as `0x${string}`, amountWei)
+      const wethDeposit = buildWethDepositCall(currentWethAddress as `0x${string}`, amountWei)
       calls.push({ to: wethDeposit.to as `0x${string}`, data: wethDeposit.data, value: amountWei })
       if (needApprove) {
-        const zero = buildApproveCall(WETH_ADDRESS as `0x${string}`, AAVE_V3_POOL_ADDRESS, 0n)
-        const amt = buildApproveCall(WETH_ADDRESS as `0x${string}`, AAVE_V3_POOL_ADDRESS, amountWei)
+        const zero = buildApproveCall(currentWethAddress as `0x${string}`, AAVE_V3_POOL_ADDRESS, 0n)
+        const amt = buildApproveCall(currentWethAddress as `0x${string}`, AAVE_V3_POOL_ADDRESS, amountWei)
         calls.push({ to: zero.to as `0x${string}`, data: zero.data })
         calls.push({ to: amt.to as `0x${string}`, data: amt.data })
       }
-      const supply = createAaveDepositSupertransaction(WETH_ADDRESS as `0x${string}`, amountWei, sca)[1]
+      const supply = createAaveDepositSupertransaction(currentWethAddress as `0x${string}`, amountWei, sca)[1]
       calls.push({ to: supply.to as `0x${string}`, data: supply.data })
 
       const uo = await sendUserOperation(client, calls)
@@ -322,6 +334,21 @@ export function AaveDeposit() {
       setError(toReadableError(e))
     } finally {
       setIsDepositing(false)
+    }
+  }
+
+  async function autoDetectWeth() {
+    try {
+      setDetectingWeth(true)
+      setError(null)
+      const list = await fetchReservesWithCaps(undefined)
+      const item = list.find((r) => (r.symbol || '').toUpperCase() === 'WETH')
+      if (item?.asset) setDetectedWeth(item.asset)
+      if (!item) throw new Error('在当前市场的清单中未找到 WETH，请确认已切到正确的网络/市场')
+    } catch (e) {
+      setError(toReadableError(e))
+    } finally {
+      setDetectingWeth(false)
     }
   }
 
@@ -570,6 +597,31 @@ export function AaveDeposit() {
             当 USDC 的 Supply Cap 已满时，可将 ETH 包裹为 WETH 后存入 Aave。需要 AA 账户持有等额 ETH（用于包裹），gas
             可由 Paymaster 赞助或 AA 自付。
           </p>
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-600 mb-2">
+            <span>当前 WETH 地址：</span>
+            <span className="font-mono">{currentWethAddress}</span>
+            <button
+              onClick={autoDetectWeth}
+              className="px-2 py-1 text-xs border border-gray-300 rounded hover:bg-gray-100"
+              disabled={detectingWeth}
+            >
+              {detectingWeth ? '识别中…' : '一键识别 WETH'}
+            </button>
+            {detectedWeth && (
+              <>
+                <span className="ml-2">
+                  发现：<span className="font-mono">{detectedWeth}</span>
+                </span>
+                <button
+                  onClick={() => setCurrentWethAddress(detectedWeth)}
+                  className="px-2 py-1 text-xs border border-gray-300 rounded hover:bg-gray-100"
+                >
+                  临时使用
+                </button>
+                <span className="text-gray-500">（永久生效请写入 .env: VITE_WETH_ADDRESS）</span>
+              </>
+            )}
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-[1fr_auto] gap-2 items-center">
             <input
               type="number"
@@ -589,7 +641,7 @@ export function AaveDeposit() {
               使用 ETH → WETH 存款
             </button>
           </div>
-          <div className="text-[11px] text-gray-500 mt-2">WETH 地址：{WETH_ADDRESS}</div>
+          <div className="text-[11px] text-gray-500 mt-2">WETH 地址：{currentWethAddress}</div>
         </div>
 
         {error && (
