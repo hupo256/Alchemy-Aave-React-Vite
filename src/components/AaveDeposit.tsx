@@ -25,6 +25,7 @@ import { getUsdcBalance } from '@/lib/usdc'
 import { buildApproveCall, MAX_UINT256, getAllowance } from '@/lib/erc20'
 import { buildWethDepositCall } from '@/lib/weth'
 import { useAaAddress, useAllowanceUSDC, useInvalidate, useUsdcBalance, useEthBalance } from '@/lib/queries'
+import { useEffect } from 'react'
 
 export function AaveDeposit() {
   const { address: eoaAddress, isConnected } = useAccount()
@@ -39,18 +40,31 @@ export function AaveDeposit() {
   const { data: allowance, isFetching: isAllowLoading } = useAllowanceUSDC(scaAddress)
   const { data: aaUsdc } = useUsdcBalance(scaAddress)
   const { data: aaEth } = useEthBalance(scaAddress)
+  // 新增：AA 账户 WETH 余额
+  const [wethBalance, setWethBalance] = useState<bigint | null>(null)
+  // 允许在本次会话中临时覆盖 WETH 地址
+  const [currentWethAddress, setCurrentWethAddress] = useState<string>(WETH_ADDRESS)
   const invalidate = useInvalidate()
   // 仅保留必要状态；提供 WETH 备选入金路径以绕过 USDC Supply Cap 满额
   const [wrapEthAmount, setWrapEthAmount] = useState('')
   const [detectedWeth, setDetectedWeth] = useState<string>('')
   const [detectingWeth, setDetectingWeth] = useState(false)
-  // 允许在本次会话中临时覆盖 WETH 地址
-  const [currentWethAddress, setCurrentWethAddress] = useState<string>(WETH_ADDRESS)
+
   // reserves 列表
   const [reserves, setReserves] = useState<ReserveCapInfo[] | null>(null)
   const [loadingReserves, setLoadingReserves] = useState(false)
   const [dataProviderAddr, setDataProviderAddr] = useState<string>('')
   const [discoveringProvider, setDiscoveringProvider] = useState(false)
+
+  // 充值成功或 WETH 地址变更时自动刷新
+  useEffect(() => {
+    if (!txHash) return
+    if (!scaAddress || !currentWethAddress) return setWethBalance(null)
+
+    getBalance(scaAddress as `0x${string}`)
+      .then((bal) => setWethBalance(bal))
+      .catch(() => setWethBalance(null))
+  }, [txHash, currentWethAddress, scaAddress])
 
   function toReadableError(err: unknown): string {
     const raw =
@@ -174,7 +188,6 @@ export function AaveDeposit() {
       const hasAllowance = allowance != null && allowance >= amountInWei
 
       // Step 4: Send user operation（若赞助失败则自动回退到自付 gas）
-      console.log('Sending user operation...')
       let userOpHash: Hash
       try {
         if (hasAllowance) {
@@ -259,17 +272,13 @@ export function AaveDeposit() {
           throw err
         }
       }
-      console.log('UserOp hash:', userOpHash)
 
       // Step 5: Wait for transaction
-      console.log('Waiting for transaction...')
       const txHash = await waitForUserOperation(smartAccount, userOpHash)
-      console.log('Transaction hash:', txHash)
 
       setTxHash(txHash)
       setAmount('')
     } catch (err) {
-      console.error('Deposit failed:', err)
       setError(toReadableError(err))
     } finally {
       setIsDepositing(false)
@@ -485,6 +494,24 @@ export function AaveDeposit() {
             </button>
           </div>
           <div className="text-[11px] text-gray-500 mt-2">WETH 地址：{currentWethAddress}</div>
+          {txHash && (
+            <>
+              <div className="text-[11px] text-green-700 mt-2">
+                当前 AA 账户 WETH 余额：
+                <span className="font-mono">
+                  {wethBalance == null ? '查询中…' : `${Number(wethBalance) / 1e18} WETH`}
+                </span>
+              </div>
+              <div className="text-[11px] text-green-700 mt-1">
+                当前 AA 账户 USDC 余额：
+                <span className="font-mono">{aaUsdc == null ? '查询中…' : `${Number(aaUsdc) / 1e6} USDC`}</span>
+              </div>
+              <div className="text-[11px] text-green-700 mt-1">
+                当前 AA 账户 ETH 余额：
+                <span className="font-mono">{aaEth == null ? '查询中…' : `${Number(aaEth) / 1e18} ETH`}</span>
+              </div>
+            </>
+          )}
         </div>
 
         {error && (
