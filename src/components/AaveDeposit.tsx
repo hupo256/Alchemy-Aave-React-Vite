@@ -29,31 +29,7 @@ import { getUsdcBalance } from '@/lib/usdc'
 import { buildApproveCall, MAX_UINT256, getAllowance } from '@/lib/erc20'
 import { buildWethDepositCall } from '@/lib/weth'
 import { useAaAddress, useAllowanceUSDC, useInvalidate, useUsdcBalance, useEthBalance } from '@/lib/queries'
-// EIP-747: 一键将 USDC 添加到 MetaMask 资产列表
-type WatchAssetParams = { type: 'ERC20'; options: { address: string; symbol: string; decimals: number } }
-type EthereumProvider = {
-  request: (args: { method: 'wallet_watchAsset'; params: WatchAssetParams }) => Promise<boolean>
-}
-async function addUsdcToWallet(address: string) {
-  try {
-    const eth = (globalThis as { ethereum?: EthereumProvider }).ethereum
-    if (!eth?.request) return false
-    const ok = await eth.request({
-      method: 'wallet_watchAsset',
-      params: {
-        type: 'ERC20',
-        options: {
-          address,
-          symbol: 'USDC',
-          decimals: 6,
-        },
-      },
-    })
-    return Boolean(ok)
-  } catch {
-    return false
-  }
-}
+
 export function AaveDeposit() {
   const { address: eoaAddress, isConnected } = useAccount()
   const [amount, setAmount] = useState('')
@@ -169,13 +145,6 @@ export function AaveDeposit() {
       setError(toReadableError(err))
     } finally {
       // no-op
-    }
-  }
-
-  async function handleAddUsdc() {
-    const ok = await addUsdcToWallet(USDC_ADDRESS)
-    if (!ok) {
-      setError('未能添加 USDC 到 MetaMask，请在钱包中手动导入该代币合约地址。')
     }
   }
 
@@ -566,12 +535,6 @@ export function AaveDeposit() {
                   className="px-3 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300 disabled:bg-gray-300"
                 >
                   重置授权（清零）
-                </button>
-                <button
-                  onClick={handleAddUsdc}
-                  className="px-3 py-2 bg-white text-blue-600 border border-blue-500 rounded hover:bg-blue-50"
-                >
-                  导入 USDC 到钱包
                 </button>
               </div>
             </div>
