@@ -19,13 +19,27 @@ import {
   discoverDataProviderFromPool,
   type ReserveCapInfo,
 } from '@/lib/aave'
-import { USDC_ADDRESS, AAVE_V3_POOL_ADDRESS, WETH_ADDRESS } from '@/config/constants'
+import { USDC_ADDRESS, AAVE_V3_POOL_ADDRESS, WETH_ADDRESS, DAI_ADDRESS, LINK_ADDRESS } from '@/config/constants'
 import { getBalance } from '@/lib/balance'
 import { getUsdcBalance } from '@/lib/usdc'
 import { buildApproveCall, MAX_UINT256, getAllowance } from '@/lib/erc20'
 import { buildWethDepositCall } from '@/lib/weth'
 import { useAaAddress, useAllowanceUSDC, useInvalidate, useUsdcBalance, useEthBalance } from '@/lib/queries'
 import { useEffect } from 'react'
+
+// 定义可用的测试资产
+type TestAsset = {
+  symbol: string
+  address: string
+  decimals: number
+  description: string
+}
+
+const TEST_ASSETS: TestAsset[] = [
+  { symbol: 'USDC', address: USDC_ADDRESS, decimals: 6, description: 'USD Coin (稳定币)' },
+  { symbol: 'DAI', address: DAI_ADDRESS, decimals: 18, description: 'DAI Stablecoin (稳定币)' },
+  { symbol: 'LINK', address: LINK_ADDRESS, decimals: 18, description: 'Chainlink Token' },
+]
 
 export function AaveDeposit() {
   const { address: eoaAddress, isConnected } = useAccount()
@@ -36,6 +50,10 @@ export function AaveDeposit() {
   const [hcMsg, setHcMsg] = useState<string | null>(null)
   const [hcRunning, setHcRunning] = useState(false)
   const [forceUnsponsored, setForceUnsponsored] = useState(true)
+
+  // 新增：选择的资产
+  const [selectedAsset, setSelectedAsset] = useState<TestAsset>(TEST_ASSETS[0])
+
   const { data: scaAddress } = useAaAddress(isConnected && eoaAddress ? (eoaAddress as `0x${string}`) : undefined)
   const { data: allowance, isFetching: isAllowLoading } = useAllowanceUSDC(scaAddress)
   const { data: aaUsdc } = useUsdcBalance(scaAddress)
@@ -84,17 +102,28 @@ export function AaveDeposit() {
 
   async function preflightChecks(sca: `0x${string}`, amountStr: string) {
     // 1) 金额校验
-    const parsed = parseUnits(amountStr, 6)
+    const parsed = parseUnits(amountStr, selectedAsset.decimals)
     if (parsed <= 0n) {
       throw new Error('金额必须大于 0')
     }
 
-    // 2) 余额校验（USDC / ETH）优先用缓存，缺失时即时查询
-    const usdcBal = aaUsdc ?? (await getUsdcBalance(sca as `0x${string}`))
+    // 2) 余额校验 - 根据选中的资产类型查询余额
+    let assetBal: bigint
+    if (selectedAsset.address === USDC_ADDRESS) {
+      assetBal = aaUsdc ?? (await getUsdcBalance(sca as `0x${string}`))
+    } else {
+      // 对于其他 ERC20 资产，使用通用的 getBalance
+      assetBal = await getBalance(sca as `0x${string}`, selectedAsset.address as `0x${string}`)
+    }
+
     const ethBal = aaEth ?? (await getBalance(sca as `0x${string}`))
 
-    if (usdcBal < parsed) {
-      throw new Error(`USDC 余额不足：当前 ${Number(usdcBal) / 1e6} USDC，拟存入 ${Number(parsed) / 1e6} USDC。`)
+    if (assetBal < parsed) {
+      throw new Error(
+        `${selectedAsset.symbol} 余额不足：当前 ${Number(assetBal) / 10 ** selectedAsset.decimals} ${
+          selectedAsset.symbol
+        }，拟存入 ${Number(parsed) / 10 ** selectedAsset.decimals} ${selectedAsset.symbol}。`
+      )
     }
 
     // 未启用赞助时，建议 AA 至少持有 0.002 ETH
@@ -136,7 +165,7 @@ export function AaveDeposit() {
         const min = parseUnits('0.002', 18)
         if (eth < min) throw new Error('AA ETH 过低，授权操作可能失败，请为 AA 充值或启用 Paymaster')
       }
-      const call = buildApproveCall(USDC_ADDRESS, AAVE_V3_POOL_ADDRESS, value)
+      const call = buildApproveCall(selectedAsset.address as `0x${string}`, AAVE_V3_POOL_ADDRESS, value)
       let userOpHash: Hash
       try {
         userOpHash = await sendUserOperation(client, [{ to: call.to as `0x${string}`, data: call.data }])
@@ -182,7 +211,11 @@ export function AaveDeposit() {
       const amountInWei = await preflightChecks(smartAccountAddress, amount)
 
       // Step 3: 构建调用（先判断授权是否足够，足够则只发存款；不足则两步）
-      const calls = createAaveDepositSupertransaction(USDC_ADDRESS, amountInWei, smartAccountAddress)
+      const calls = createAaveDepositSupertransaction(
+        selectedAsset.address as `0x${string}`,
+        amountInWei,
+        smartAccountAddress
+      )
       const approveCall = calls[0]
       const depositCall = calls[1]
       const hasAllowance = allowance != null && allowance >= amountInWei
@@ -215,8 +248,12 @@ export function AaveDeposit() {
               userOpHash = await sendUserOperation(unsponsored, [depositCall])
             } else {
               // 无赞助重试时，同样使用安全授权（先 0 再 amount）
-              const approveZero = buildApproveCall(USDC_ADDRESS, AAVE_V3_POOL_ADDRESS, 0n)
-              const approveAmount = buildApproveCall(USDC_ADDRESS, AAVE_V3_POOL_ADDRESS, amountInWei)
+              const approveZero = buildApproveCall(selectedAsset.address as `0x${string}`, AAVE_V3_POOL_ADDRESS, 0n)
+              const approveAmount = buildApproveCall(
+                selectedAsset.address as `0x${string}`,
+                AAVE_V3_POOL_ADDRESS,
+                amountInWei
+              )
               const u1 = await sendUserOperation(unsponsored, [
                 { to: approveZero.to as `0x${string}`, data: approveZero.data },
                 { to: approveAmount.to as `0x${string}`, data: approveAmount.data },
@@ -231,7 +268,7 @@ export function AaveDeposit() {
             if (isSimRevert2) {
               // 若仍模拟失败，则明确提示可能为策略白名单/限额未覆盖目标合约
               throw new Error(
-                '估算失败：可能是 Gas Manager 策略未覆盖目标合约（USDC/Aave Pool）或限额不足。可改用自付 gas，或调整策略白名单后重试。'
+                `估算失败：可能是 Gas Manager 策略未覆盖目标合约（${selectedAsset.symbol}/Aave Pool）或限额不足。可改用自付 gas，或调整策略白名单后重试。`
               )
             }
             throw err2
@@ -240,8 +277,12 @@ export function AaveDeposit() {
           console.warn('估算阶段回滚，改为两步交易（安全授权→存款）...')
           try {
             // 安全授权：先清零再设置到目标额度，兼容少数代币的授权修改限制
-            const approveZero = buildApproveCall(USDC_ADDRESS, AAVE_V3_POOL_ADDRESS, 0n)
-            const approveAmount = buildApproveCall(USDC_ADDRESS, AAVE_V3_POOL_ADDRESS, amountInWei)
+            const approveZero = buildApproveCall(selectedAsset.address as `0x${string}`, AAVE_V3_POOL_ADDRESS, 0n)
+            const approveAmount = buildApproveCall(
+              selectedAsset.address as `0x${string}`,
+              AAVE_V3_POOL_ADDRESS,
+              amountInWei
+            )
             const u1 = await sendUserOperation(smartAccount, [
               { to: approveZero.to as `0x${string}`, data: approveZero.data },
               { to: approveAmount.to as `0x${string}`, data: approveAmount.data },
@@ -251,15 +292,15 @@ export function AaveDeposit() {
             userOpHash = await sendUserOperation(smartAccount, [depositCall])
           } catch (err3) {
             // 若两步仍失败，尝试判断是否为资产未上架导致
-            const listed = await isAssetListedInAave(USDC_ADDRESS as `0x${string}`)
+            const listed = await isAssetListedInAave(selectedAsset.address as `0x${string}`)
             if (!listed) {
               throw new Error(
-                'Aave 市场中未找到当前 USDC 资产（未上架/不同地址），请核对 USDC_ADDRESS 是否为 Aave Sepolia 市场所用代币。'
+                `Aave 市场中未找到当前 ${selectedAsset.symbol} 资产（未上架/不同地址），请核对地址是否为 Aave Sepolia 市场所用代币。`
               )
             }
             // 进一步诊断：直接模拟 supply，捕获具体 revert reason
             const diag = await diagnoseSupply(
-              USDC_ADDRESS as `0x${string}`,
+              selectedAsset.address as `0x${string}`,
               amountInWei,
               smartAccountAddress as `0x${string}`
             )
@@ -392,42 +433,35 @@ export function AaveDeposit() {
       <h2 className="text-lg font-semibold text-gray-800 mb-4">Aave V3 Deposit (Supertransaction)</h2>
 
       <div className="space-y-4">
-        <SponsorHealthCheck
-          scaAddress={scaAddress}
-          hcMsg={hcMsg}
-          hcRunning={hcRunning}
-          setHcMsg={setHcMsg}
-          setHcRunning={setHcRunning}
-          forceUnsponsored={forceUnsponsored}
-          setForceUnsponsored={setForceUnsponsored}
-        />
-
-        <AaveReservesList
-          reserves={reserves}
-          loadingReserves={loadingReserves}
-          dataProviderAddr={dataProviderAddr}
-          setDataProviderAddr={setDataProviderAddr}
-          discoveringProvider={discoveringProvider}
-          autoDiscoverProvider={autoDiscoverProvider}
-          refreshReserves={refreshReserves}
-        />
-
-        {scaAddress && (
-          <UsdcAllowancePanel
-            isAllowLoading={isAllowLoading}
-            allowance={allowance}
-            formatUsdcDisplay={formatUsdcDisplay}
-            handleApprove={handleApprove}
-          />
-        )}
+        {/* 资产选择器 */}
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Amount (USDC)</label>
+          <label className="block text-sm font-medium text-gray-700 mb-2">选择资产</label>
+          <select
+            value={selectedAsset.symbol}
+            onChange={(e) => {
+              const asset = TEST_ASSETS.find((a) => a.symbol === e.target.value)
+              if (asset) setSelectedAsset(asset)
+            }}
+            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            disabled={isDepositing}
+          >
+            {TEST_ASSETS.map((asset) => (
+              <option key={asset.symbol} value={asset.symbol}>
+                {asset.symbol} - {asset.description}
+              </option>
+            ))}
+          </select>
+          <p className="text-xs text-gray-500 mt-1">💡 如果 USDC Supply Cap 已满，可以尝试切换到其他资产进行测试</p>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Amount ({selectedAsset.symbol})</label>
           <input
             type="number"
             value={amount}
             onChange={(e) => setAmount(e.target.value)}
             placeholder="0.0"
-            step="0.01"
+            step={selectedAsset.decimals === 6 ? '0.01' : '0.001'}
             min="0"
             className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             disabled={isDepositing}
@@ -443,7 +477,7 @@ export function AaveDeposit() {
         </button>
 
         {/* 备选方案：USDC Supply Cap 满时，改用 ETH→WETH 存款 */}
-        <div className="mt-4 bg-gray-50 border border-gray-200 rounded-lg p-4">
+        <div className="mt-4 bg-gray-50 border border-gray-200 rounded-lg p-4 hidden">
           <div className="text-sm font-semibold text-gray-800 mb-2">备选方案：改用 WETH 存款</div>
           <p className="text-xs text-gray-600 mb-2">
             当 USDC 的 Supply Cap 已满时，可将 ETH 包裹为 WETH 后存入 Aave。需要 AA 账户持有等额 ETH（用于包裹），gas
@@ -535,6 +569,35 @@ export function AaveDeposit() {
             </a>
           </div>
         )}
+
+        {scaAddress && (
+          <UsdcAllowancePanel
+            isAllowLoading={isAllowLoading}
+            allowance={allowance}
+            formatUsdcDisplay={formatUsdcDisplay}
+            handleApprove={handleApprove}
+          />
+        )}
+
+        <AaveReservesList
+          reserves={reserves}
+          loadingReserves={loadingReserves}
+          dataProviderAddr={dataProviderAddr}
+          setDataProviderAddr={setDataProviderAddr}
+          discoveringProvider={discoveringProvider}
+          autoDiscoverProvider={autoDiscoverProvider}
+          refreshReserves={refreshReserves}
+        />
+
+        <SponsorHealthCheck
+          scaAddress={scaAddress}
+          hcMsg={hcMsg}
+          hcRunning={hcRunning}
+          setHcMsg={setHcMsg}
+          setHcRunning={setHcRunning}
+          forceUnsponsored={forceUnsponsored}
+          setForceUnsponsored={setForceUnsponsored}
+        />
 
         <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-sm hidden">
           <p className="font-semibold text-yellow-800 mb-2">📝 工作原理：</p>

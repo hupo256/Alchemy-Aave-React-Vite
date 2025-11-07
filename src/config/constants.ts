@@ -20,6 +20,10 @@ export const USDC_ADDRESS = '0x94a9D9AC8a22534E3FaCa9F4e7F2E2cf85d5E4C8'
 // 可选：Aave aUSDC（aToken）合约地址（用于展示 aToken 余额）。如果未知可留空。
 export const AAVE_AUSDC_ADDRESS = import.meta.env.VITE_AAVE_AUSDC_ADDRESS || ''
 
+// Alternative test assets for Aave V3 Sepolia
+export const DAI_ADDRESS = '0xFF34B3d4Aee8ddCd6F9AFFFB6Fe49bD371b8a357'
+export const LINK_ADDRESS = '0xf8Fb3713D459D7C1018BD0A49D19b4C44290EBE5'
+
 // Entry Point v0.6
 export const ENTRY_POINT_ADDRESS = '0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789'
 

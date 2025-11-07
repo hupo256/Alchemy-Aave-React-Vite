@@ -4,7 +4,7 @@ import { getBalance } from '@/lib/balance'
 import { getUsdcBalance } from '@/lib/usdc'
 import { getAllowance, getErc20Balance } from '@/lib/erc20'
 import { createAASmartAccount } from '@/lib/aa'
-import { AAVE_V3_POOL_ADDRESS, USDC_ADDRESS, AAVE_AUSDC_ADDRESS } from '@/config/constants'
+import { AAVE_V3_POOL_ADDRESS, USDC_ADDRESS, AAVE_AUSDC_ADDRESS, DAI_ADDRESS, LINK_ADDRESS } from '@/config/constants'
 
 export const qk = {
   aaAddress: (eoa?: Address | null) => ['aa-address', eoa] as const,
@@ -41,6 +41,24 @@ export function useUsdcBalance(addr?: Address | null) {
     queryKey: qk.erc20(USDC_ADDRESS as Address, addr),
     enabled: Boolean(addr),
     queryFn: () => getUsdcBalance(addr as Address),
+    refetchInterval: 10_000,
+  })
+}
+
+export function useDaiBalance(addr?: Address | null) {
+  return useQuery({
+    queryKey: qk.erc20(DAI_ADDRESS as Address, addr),
+    enabled: Boolean(addr),
+    queryFn: () => getBalance(addr as Address, DAI_ADDRESS as Address),
+    refetchInterval: 10_000,
+  })
+}
+
+export function useLinkBalance(addr?: Address | null) {
+  return useQuery({
+    queryKey: qk.erc20(LINK_ADDRESS as Address, addr),
+    enabled: Boolean(addr),
+    queryFn: () => getBalance(addr as Address, LINK_ADDRESS as Address),
     refetchInterval: 10_000,
   })
 }
