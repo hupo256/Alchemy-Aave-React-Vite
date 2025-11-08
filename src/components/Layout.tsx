@@ -10,10 +10,10 @@ export function Layout({ children }: LayoutProps) {
 
   const navItems = [
     { path: '/home', label: '首页', icon: '🏠' },
-    { path: '/deposit', label: '充值', icon: '💰' },
-    { path: '/paymaster', label: 'Paymaster', icon: '⚡' },
-    { path: '/account', label: '账户', icon: '👤' },
-    { path: '/details', label: '详情', icon: '📊' },
+    { path: '/paymaster', label: '充值', icon: '💰' },
+    { path: '/assets', label: '资产', icon: '📊' },
+    { path: '/history', label: '历史', icon: '�' },
+    { path: '/account', label: '账户', icon: '�' },
   ]
 
   return (
@@ -21,10 +21,15 @@ export function Layout({ children }: LayoutProps) {
       {/* 顶部导航栏 */}
       <nav className="bg-white shadow-md">
         <div className="container mx-auto px-4">
-          <div className="flex items-center h-16 gap-4 max-w-6xl">
+          <div className="flex items-center h-16 gap-4 max-w-6xl px-4">
             {/* Logo */}
             <Link to="/home" className="flex items-center space-x-2">
-              <div className="text-2xl">⚡</div>
+              {/* <div className="text-2xl">💸</div> */}
+              <div className="text-2xl">
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-blue-600" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />
+                </svg>
+              </div>
               <span className="text-xl font-bold text-gray-800">Aave DeFi</span>
             </Link>
 

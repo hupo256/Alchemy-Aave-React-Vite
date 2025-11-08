@@ -71,6 +71,34 @@ export function useAllowanceUSDC(owner?: Address | null, spender: Address = AAVE
   })
 }
 
+// Query Aave aToken balances (interest-bearing tokens representing deposits)
+export function useAaveLinkBalance(addr?: Address | null) {
+  const aLinkToken = (import.meta.env.VITE_AAVE_ALINK_ADDRESS || '0x3FfAf50D4F4E96eB78f2407c090b72e86eCaed24') as Address
+  return useQuery({
+    queryKey: qk.erc20(aLinkToken, addr),
+    enabled: !!addr && !!aLinkToken,
+    queryFn: () => getErc20Balance(aLinkToken, addr as Address),
+  })
+}
+
+export function useAaveDaiBalance(addr?: Address | null) {
+  const aDaiToken = (import.meta.env.VITE_AAVE_ADAI_ADDRESS || '0x29598b72eb5CeBd806C5dCD549490FdA35B13cD8') as Address
+  return useQuery({
+    queryKey: qk.erc20(aDaiToken, addr),
+    enabled: !!addr && !!aDaiToken,
+    queryFn: () => getErc20Balance(aDaiToken, addr as Address),
+  })
+}
+
+export function useAaveWethBalance(addr?: Address | null) {
+  const aWethToken = (import.meta.env.VITE_AAVE_AWETH_ADDRESS || '0x5b071b590a59395fE4025A0Ccc1FcC931AAc1830') as Address
+  return useQuery({
+    queryKey: qk.erc20(aWethToken, addr),
+    enabled: !!addr && !!aWethToken,
+    queryFn: () => getErc20Balance(aWethToken, addr as Address),
+  })
+}
+
 export function useATokenBalance(addr?: Address | null) {
   const aToken = (AAVE_AUSDC_ADDRESS || '') as Address
   return useQuery({
