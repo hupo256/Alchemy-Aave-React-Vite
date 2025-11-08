@@ -11,6 +11,7 @@ export function Layout({ children }: LayoutProps) {
   const navItems = [
     { path: '/home', label: '首页', icon: '🏠' },
     { path: '/deposit', label: '充值', icon: '💰' },
+    { path: '/paymaster', label: 'Paymaster', icon: '⚡' },
     { path: '/account', label: '账户', icon: '👤' },
     { path: '/details', label: '详情', icon: '📊' },
   ]
@@ -20,7 +21,7 @@ export function Layout({ children }: LayoutProps) {
       {/* 顶部导航栏 */}
       <nav className="bg-white shadow-md">
         <div className="container mx-auto px-4">
-          <div className="flex items-center justify-between h-16">
+          <div className="flex items-center h-16 gap-4 max-w-6xl">
             {/* Logo */}
             <Link to="/home" className="flex items-center space-x-2">
               <div className="text-2xl">⚡</div>
@@ -39,16 +40,11 @@ export function Layout({ children }: LayoutProps) {
                       isActive ? 'bg-blue-100 text-blue-700' : 'text-gray-600 hover:bg-gray-100'
                     }`}
                   >
-                    <span className="mr-2">{item.icon}</span>
+                    {/* <span className="mr-2">{item.icon}</span> */}
                     {item.label}
                   </Link>
                 )
               })}
-            </div>
-
-            {/* 钱包连接 */}
-            <div>
-              <WalletConnect />
             </div>
           </div>
 

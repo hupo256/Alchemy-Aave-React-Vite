@@ -14,6 +14,7 @@ import { getBalance } from '@/lib/balance'
 import { getUsdcBalance } from '@/lib/usdc'
 import { buildWethDepositCall } from '@/lib/weth'
 import { useAaAddress, useInvalidate, useUsdcBalance, useEthBalance } from '@/lib/queries'
+import { RefreshButton } from '@/components/RefreshButton'
 
 /**
  * SmartAaveDeposit - 智能充值组件
@@ -31,12 +32,16 @@ export function SmartAaveDeposit() {
   const [txHash, setTxHash] = useState<Hash | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [statusLog, setStatusLog] = useState<string[]>([])
-  const [forceUnsponsored, setForceUnsponsored] = useState(true)
 
   const { data: scaAddress } = useAaAddress(isConnected && eoaAddress ? (eoaAddress as `0x${string}`) : undefined)
-  const { data: aaUsdc } = useUsdcBalance(scaAddress)
-  const { data: aaEth } = useEthBalance(scaAddress)
+  const { data: aaUsdc, refetch: refetchUsdc } = useUsdcBalance(scaAddress)
+  const { data: aaEth, refetch: refetchEth } = useEthBalance(scaAddress)
   const invalidate = useInvalidate()
+
+  // 手动刷新余额
+  const handleRefreshBalance = async () => {
+    await Promise.all([refetchUsdc(), refetchEth()])
+  }
 
   // 添加日志
   const addLog = (message: string) => {
@@ -131,29 +136,45 @@ export function SmartAaveDeposit() {
     smartAccountAddress: string,
     tokenAddress: string,
     amountWei: bigint,
-    tokenSymbol: string
+    tokenSymbol: string,
+    isRetry: boolean = false
   ): Promise<Hash> => {
     addLog(`存入 ${formatUnits(amountWei, tokenSymbol === 'USDC' ? 6 : 18)} ${tokenSymbol} 到 Aave...`)
 
     const calls = createAaveDepositSupertransaction(tokenAddress as `0x${string}`, amountWei, smartAccountAddress as `0x${string}`)
 
-    // 先授权
-    const approveCall = calls[0]
-    const u1 = await sendUserOperation(smartAccount, [{ to: approveCall.to, data: approveCall.data }])
-    await waitForUserOperation(smartAccount, u1)
-    addLog(`${tokenSymbol} 授权完成`)
+    try {
+      // 先授权
+      const approveCall = calls[0]
+      const u1 = await sendUserOperation(smartAccount, [{ to: approveCall.to, data: approveCall.data }])
+      await waitForUserOperation(smartAccount, u1)
+      addLog(`${tokenSymbol} 授权完成`)
 
-    // 再存款
-    const depositCall = calls[1]
-    const userOpHash = await sendUserOperation(smartAccount, [{ to: depositCall.to, data: depositCall.data }])
-    const txHash = await waitForUserOperation(smartAccount, userOpHash)
+      // 再存款
+      const depositCall = calls[1]
+      const userOpHash = await sendUserOperation(smartAccount, [{ to: depositCall.to, data: depositCall.data }])
+      const txHash = await waitForUserOperation(smartAccount, userOpHash)
 
-    addLog(`${tokenSymbol} 存款完成`)
-    return txHash
+      addLog(`${tokenSymbol} 存款完成`)
+      return txHash
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : String(error)
+
+      // 检查是否是 Paymaster 返回的 error 51
+      if (!isRetry && (errorMsg.includes('"code":-32521') || errorMsg.includes('"message":"51"'))) {
+        addLog('⚠️ Paymaster 返回 Supply Cap 错误，切换为自付 Gas 重试...')
+
+        // 创建不使用 Paymaster 的账户重试
+        const unsponsoredAccount = await createAASmartAccountUnsponsored(eoaAddress!)
+        return await depositToAave(unsponsoredAccount, smartAccountAddress, tokenAddress, amountWei, tokenSymbol, true)
+      }
+
+      throw error
+    }
   }
 
   // 主充值逻辑
-  const handleSmartDeposit = async () => {
+  async function handleSmartDeposit() {
     if (!eoaAddress || !amount || !scaAddress) return
 
     setIsDepositing(true)
@@ -164,8 +185,8 @@ export function SmartAaveDeposit() {
     try {
       addLog('开始智能充值流程...')
 
-      // Step 1: 创建智能账户
-      const smartAccount = forceUnsponsored ? await createAASmartAccountUnsponsored(eoaAddress) : await createAASmartAccount(eoaAddress)
+      // Step 1: 创建智能账户 (默认尝试使用 Paymaster，失败时会自动降级)
+      const smartAccount = await createAASmartAccount(eoaAddress)
       const smartAccountAddress = smartAccount.account?.address
 
       if (!smartAccountAddress) {
@@ -338,6 +359,10 @@ export function SmartAaveDeposit() {
           <div className="space-y-4">
             {/* AA 账户信息 */}
             <div className="bg-gray-50 rounded p-4 space-y-2">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-sm font-medium">账户信息</span>
+                <RefreshButton onRefresh={handleRefreshBalance} size="sm" />
+              </div>
               <div className="text-sm">
                 <span className="font-medium">智能账户地址:</span>
                 <br />
@@ -363,21 +388,6 @@ export function SmartAaveDeposit() {
                 disabled={isDepositing}
               />
               <p className="text-xs text-gray-500">如果 USDC 不可用，将自动切换为等值的 WETH 充值</p>
-            </div>
-
-            {/* Gas 赞助选项 */}
-            <div className="flex items-center space-x-2">
-              <input
-                type="checkbox"
-                id="forceUnsponsored"
-                checked={forceUnsponsored}
-                onChange={(e) => setForceUnsponsored(e.target.checked)}
-                className="rounded"
-                disabled={isDepositing}
-              />
-              <label htmlFor="forceUnsponsored" className="text-sm">
-                强制自付 Gas（不使用 Paymaster）
-              </label>
             </div>
 
             {/* 充值按钮 */}

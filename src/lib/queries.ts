@@ -10,8 +10,7 @@ export const qk = {
   aaAddress: (eoa?: Address | null) => ['aa-address', eoa] as const,
   eth: (addr?: Address | null) => ['eth', addr] as const,
   erc20: (token?: Address | null, addr?: Address | null) => ['erc20', token, addr] as const,
-  allowance: (token?: Address | null, owner?: Address | null, spender?: Address | null) =>
-    ['allowance', token, owner, spender] as const,
+  allowance: (token?: Address | null, owner?: Address | null, spender?: Address | null) => ['allowance', token, owner, spender] as const,
 }
 
 export function useAaAddress(eoa?: Address | null) {
@@ -32,7 +31,7 @@ export function useEthBalance(addr?: Address | null) {
     queryKey: qk.eth(addr),
     enabled: Boolean(addr),
     queryFn: () => getBalance(addr as Address),
-    refetchInterval: 10_000,
+    // 关闭自动轮询，改为手动刷新
   })
 }
 
@@ -41,7 +40,7 @@ export function useUsdcBalance(addr?: Address | null) {
     queryKey: qk.erc20(USDC_ADDRESS as Address, addr),
     enabled: Boolean(addr),
     queryFn: () => getUsdcBalance(addr as Address),
-    refetchInterval: 10_000,
+    // 关闭自动轮询，改为手动刷新
   })
 }
 
@@ -50,7 +49,7 @@ export function useDaiBalance(addr?: Address | null) {
     queryKey: qk.erc20(DAI_ADDRESS as Address, addr),
     enabled: Boolean(addr),
     queryFn: () => getBalance(addr as Address, DAI_ADDRESS as Address),
-    refetchInterval: 10_000,
+    // 关闭自动轮询，改为手动刷新
   })
 }
 
@@ -59,7 +58,7 @@ export function useLinkBalance(addr?: Address | null) {
     queryKey: qk.erc20(LINK_ADDRESS as Address, addr),
     enabled: Boolean(addr),
     queryFn: () => getBalance(addr as Address, LINK_ADDRESS as Address),
-    refetchInterval: 10_000,
+    // 关闭自动轮询，改为手动刷新
   })
 }
 
@@ -78,7 +77,7 @@ export function useATokenBalance(addr?: Address | null) {
     queryKey: qk.erc20(aToken, addr),
     enabled: Boolean(addr && AAVE_AUSDC_ADDRESS),
     queryFn: () => getErc20Balance(aToken, addr as Address),
-    refetchInterval: 10_000,
+    // 关闭自动轮询，改为手动刷新
   })
 }
 

@@ -5,6 +5,7 @@ import { Home } from './pages/Home'
 import { Deposit } from './pages/Deposit'
 import { Account } from './pages/Account'
 import { Details } from './pages/Details'
+import Paymaster from './pages/Paymaster'
 
 function App() {
   return (
@@ -17,6 +18,7 @@ function App() {
             <Route path="/deposit" element={<Deposit />} />
             <Route path="/account" element={<Account />} />
             <Route path="/details" element={<Details />} />
+            <Route path="/paymaster" element={<Paymaster />} />
             {/* 404 页面 */}
             <Route path="*" element={<Navigate to="/home" replace />} />
           </Routes>
