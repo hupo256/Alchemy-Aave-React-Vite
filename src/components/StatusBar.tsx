@@ -35,12 +35,12 @@ function AddTokenButton(props: AddTokenButtonProps) {
     </button>
   )
 }
+
 import { useAccount } from 'wagmi'
 import { useEffect, useState } from 'react'
 import { formatUnits } from 'viem'
 import type { Address } from 'viem'
 import { isGasSponsoredEnabled } from '@/lib/aa'
-import { EOAToAAAssetTransfer } from './EOAToAAAssetTransfer'
 import { MAX_UINT256 } from '@/lib/erc20'
 import {
   useAaAddress,
