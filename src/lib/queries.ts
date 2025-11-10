@@ -122,3 +122,51 @@ export function useInvalidate() {
     aaAddress: (eoa?: Address | null) => qc.invalidateQueries({ queryKey: qk.aaAddress(eoa) }),
   }
 }
+
+// src/lib/queries.ts (添加以下内容)
+import { useReadContract } from 'wagmi'
+import { erc20Abi } from 'viem'
+
+// Aave Pool 合约地址 (Sepolia测试网)
+// const AAVE_POOL_ADDRESS = '0x7b5C526B7F8dfdff278b4a3e0450832b4D5F8C64'
+//
+// Debt Token 合约地址 (Sepolia测试网)
+const DEBT_TOKEN_ADDRESSES = {
+  WETH: '0xe50fA9b3c56FfB159cB0FCA61F5c9D750e8128c8' as Address,
+  LINK: '0x98985758536F61C2A9354C7632c68969b3a3353b' as Address,
+  DAI: '0x8Eb270e296023E9D92081512882bbE3915934c11' as Address,
+  USDC: '0x8d5E1225981359E2E09A3AB8F5c353bB94bb6d78' as Address,
+}
+
+// 获取用户在Aave中的债务余额
+export const useUserDebtBalance = (userAddress: `0x${string}` | undefined, assetAddress: `0x${string}`) => {
+  return useReadContract({
+    address: assetAddress,
+    abi: erc20Abi,
+    functionName: 'balanceOf',
+    args: userAddress ? [userAddress] : undefined,
+    query: {
+      enabled: !!userAddress,
+    },
+  })
+}
+
+// Variable Debt ETH 余额
+export const useVariableDebtEthBalance = (userAddress: `0x${string}` | undefined) => {
+  return useUserDebtBalance(userAddress, DEBT_TOKEN_ADDRESSES.WETH)
+}
+
+// Variable Debt LINK 余额
+export const useVariableDebtLinkBalance = (userAddress: `0x${string}` | undefined) => {
+  return useUserDebtBalance(userAddress, DEBT_TOKEN_ADDRESSES.LINK)
+}
+
+// Variable Debt DAI 余额
+export const useVariableDebtDaiBalance = (userAddress: `0x${string}` | undefined) => {
+  return useUserDebtBalance(userAddress, DEBT_TOKEN_ADDRESSES.DAI)
+}
+
+// Variable Debt USDC 余额
+export const useVariableDebtUsdcBalance = (userAddress: `0x${string}` | undefined) => {
+  return useUserDebtBalance(userAddress, DEBT_TOKEN_ADDRESSES.USDC)
+}

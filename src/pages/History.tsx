@@ -1,6 +1,7 @@
 import { useAccount } from 'wagmi'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useAaAddress } from '@/lib/queries'
+import { fetchAaveHistory, useAaveHistory, type ParsedEvent } from '@/lib/history'
 
 /**
  * History Page - 操作历史（简约表格样式）
@@ -8,51 +9,23 @@ import { useAaAddress } from '@/lib/queries'
 export default function HistoryPage() {
   const { address: eoaAddress, isConnected } = useAccount()
   const { data: scaAddress } = useAaAddress(isConnected && eoaAddress ? (eoaAddress as `0x${string}`) : undefined)
-
   const [filterType, setFilterType] = useState<'all' | 'deposit' | 'borrow' | 'withdraw' | 'repay'>('all')
+  const [dataList, setDataList] = useState<ParsedEvent[]>([])
+  // const { data: history, refetch: refetchHistory } = useAaveHistory(scaAddress)
 
-  // 真实的操作记录
-  // 注意：这里应该从区块链查询真实交易，当前是临时数据
-  const mockHistory: Array<{
-    id: string
-    type: 'deposit' | 'borrow' | 'withdraw' | 'repay'
-    asset: string
-    amount: string
-    txHash: string
-    timestamp: Date
-    status: 'success' | 'pending' | 'failed'
-  }> = [
-    // 真实交易记录
-    {
-      id: '1',
-      type: 'deposit',
-      asset: 'LINK',
-      amount: '12.0000',
-      txHash: '0x670faec77a751acb01d7bc1ba7b6da2fbb48fb9f43e428e8e108eb7ae1bb12b1',
-      timestamp: new Date('2025-11-08T16:18:29'),
-      status: 'success',
-    },
-    {
-      id: '2',
-      type: 'deposit',
-      asset: 'LINK',
-      amount: '15.0000',
-      txHash: '0x89b6a3fdd54e821f97dd50783fecf102c39fbcc9da2bf26dd1525f33b6d837cd',
-      timestamp: new Date('2025-11-10T14:20:00'),
-      status: 'success',
-    },
-    {
-      id: '3',
-      type: 'borrow',
-      asset: 'USDC',
-      amount: '120.0000',
-      txHash: '0x73f58522b94a3b43f04b759c1b7bf7b77ca5ed4aa7023ec12b5ce53005868021',
-      timestamp: new Date('2025-11-10T15:10:00'),
-      status: 'success',
-    },
-  ]
+  useEffect(() => {
+    if (!scaAddress) return
+    // fetchAaveHistory(scaAddress as `0x${string}`)
+    //   .then((events) => {
+    //     console.log('Fetched Aave History Events:', events)
+    //     setDataList(events)
+    //   })
+    //   .catch((error) => {
+    //     console.error('Error fetching Aave history:', error)
+    //   })
+  }, [scaAddress])
 
-  const filteredHistory = filterType === 'all' ? mockHistory : mockHistory.filter((item) => item.type === filterType)
+  const filteredHistory = filterType === 'all' ? dataList : dataList.filter((item) => item.type === filterType)
 
   const getTypeLabel = (type: string) => {
     const labels = {
@@ -134,19 +107,19 @@ export default function HistoryPage() {
         <h3 className="text-sm font-semibold text-gray-700 mb-4">操作统计</h3>
         <div className="grid grid-cols-4 gap-4">
           <div className="text-center">
-            <p className="text-2xl font-bold text-gray-800">{mockHistory.length}</p>
+            <p className="text-2xl font-bold text-gray-800">{dataList.length}</p>
             <p className="text-sm text-gray-500 mt-1">总操作数</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-green-600">{mockHistory.filter((h) => h.type === 'deposit').length}</p>
+            <p className="text-2xl font-bold text-green-600">{filteredHistory.filter((h) => h.type === 'deposit').length}</p>
             <p className="text-sm text-gray-500 mt-1">充值次数</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-orange-600">{mockHistory.filter((h) => h.type === 'borrow').length}</p>
+            <p className="text-2xl font-bold text-orange-600">{filteredHistory.filter((h) => h.type === 'borrow').length}</p>
             <p className="text-sm text-gray-500 mt-1">借贷次数</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-purple-600">{mockHistory.filter((h) => h.status === 'success').length}</p>
+            <p className="text-2xl font-bold text-purple-600">{filteredHistory.filter((h) => h.status === 'success').length}</p>
             <p className="text-sm text-gray-500 mt-1">成功次数</p>
           </div>
         </div>

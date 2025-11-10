@@ -10,6 +10,11 @@ import {
   useAaveDaiBalance,
   useAaveWethBalance,
   useATokenBalance,
+  // 添加债务查询hooks
+  useVariableDebtEthBalance,
+  useVariableDebtLinkBalance,
+  useVariableDebtDaiBalance,
+  useVariableDebtUsdcBalance,
 } from '@/lib/queries'
 import { RefreshButton } from '@/components/RefreshButton'
 
@@ -32,6 +37,11 @@ export default function AssetsPage() {
   const { data: aDaiBalance, refetch: refetchADai } = useAaveDaiBalance(scaAddress)
   const { data: aWethBalance, refetch: refetchAWeth } = useAaveWethBalance(scaAddress)
   const { data: aUsdcBalance, refetch: refetchAUsdc } = useATokenBalance(scaAddress)
+  // Aave 债务余额（variable debt tokens）
+  const { data: debtEthBalance } = useVariableDebtEthBalance(scaAddress)
+  const { data: debtLinkBalance } = useVariableDebtLinkBalance(scaAddress)
+  const { data: debtDaiBalance } = useVariableDebtDaiBalance(scaAddress)
+  const { data: debtUsdcBalance } = useVariableDebtUsdcBalance(scaAddress)
 
   // 刷新所有余额
   const handleRefresh = () => {
@@ -43,6 +53,26 @@ export default function AssetsPage() {
     refetchADai()
     refetchAWeth()
     refetchAUsdc()
+    // 注意：债务余额查询会自动更新，不需要手动刷新
+  }
+  // 计算 Aave 债务总价值
+  const calculateDebtValue = () => {
+    let total = 0
+    if (debtEthBalance) total += parseFloat(formatUnits(debtEthBalance, 18)) * 2000 // ETH = $2000
+    if (debtLinkBalance) total += parseFloat(formatUnits(debtLinkBalance, 18)) * 15 // LINK = $15
+    if (debtDaiBalance) total += parseFloat(formatUnits(debtDaiBalance, 18)) // DAI = $1
+    if (debtUsdcBalance) total += parseFloat(formatUnits(debtUsdcBalance, 6)) // USDC = $1
+    return total.toFixed(2)
+  }
+
+  // 计算 Aave 债务资产数量
+  const countDebtAssets = () => {
+    let count = 0
+    if (debtEthBalance && debtEthBalance > 0n) count++
+    if (debtLinkBalance && debtLinkBalance > 0n) count++
+    if (debtDaiBalance && debtDaiBalance > 0n) count++
+    if (debtUsdcBalance && debtUsdcBalance > 0n) count++
+    return count
   }
 
   // 计算钱包总价值（使用模拟价格）
@@ -263,8 +293,8 @@ export default function AssetsPage() {
           {/* 总借贷 */}
           <div className="bg-orange-50 rounded-lg p-4">
             <p className="text-xs text-orange-600 font-medium mb-1">总借贷</p>
-            <p className="text-2xl font-bold text-orange-700">$0.00</p>
-            <p className="text-xs text-gray-500 mt-1">0 资产</p>
+            <p className="text-2xl font-bold text-orange-700">${calculateDebtValue()}</p>
+            <p className="text-xs text-gray-500 mt-1">{countDebtAssets()} 资产</p>
           </div>
 
           {/* 健康因子 */}
