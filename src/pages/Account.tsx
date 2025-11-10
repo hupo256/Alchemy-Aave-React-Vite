@@ -1,90 +1,213 @@
 import { useAccount } from 'wagmi'
-import { AccountInfo } from '@/components/AccountInfo'
 import { WalletConnect } from '@/components/WalletConnect'
-import { useAaAddress, useUsdcBalance, useEthBalance } from '@/lib/queries'
+import {
+  useAaAddress,
+  useUsdcBalance,
+  useEthBalance,
+  useDaiBalance,
+  useLinkBalance,
+  useAaveWethBalance,
+  useAaveDaiBalance,
+  useAaveLinkBalance,
+  useATokenBalance,
+} from '@/lib/queries'
 import { formatUnits } from 'viem'
+import { getBalance } from '@/lib/balance'
+import { useState, useEffect } from 'react'
+import { WETH_ADDRESS } from '@/config/constants'
 
 export function Account() {
   const { address: eoaAddress, isConnected } = useAccount()
   const { data: scaAddress } = useAaAddress(isConnected && eoaAddress ? (eoaAddress as `0x${string}`) : undefined)
-  const { data: usdcBalance } = useUsdcBalance(scaAddress)
-  const { data: ethBalance } = useEthBalance(scaAddress)
+
+  // EOA 余额
+  const { data: eoaEthBalance } = useEthBalance(eoaAddress as `0x${string}` | undefined)
+  const { data: eoaDaiBalance } = useDaiBalance(eoaAddress as `0x${string}` | undefined)
+  const { data: eoaUsdcBalance } = useUsdcBalance(eoaAddress as `0x${string}` | undefined)
+  const [eoaWethBalance, setEoaWethBalance] = useState<bigint | null>(null)
+
+  // AA 余额
+  const { data: aaEthBalance } = useEthBalance(scaAddress)
+  const { data: aaDaiBalance } = useDaiBalance(scaAddress)
+  const { data: aaUsdcBalance } = useUsdcBalance(scaAddress)
+  const [aaWethBalance, setAaWethBalance] = useState<bigint | null>(null)
+
+  // Aave aToken 余额
+  const { data: aWethBalance } = useAaveWethBalance(scaAddress)
+  const { data: aDaiBalance } = useAaveDaiBalance(scaAddress)
+  const { data: aUsdcBalance } = useATokenBalance(scaAddress)
+  const { data: aLinkBalance } = useAaveLinkBalance(scaAddress)
+
+  // 加载 WETH 余额
+  useEffect(() => {
+    if (eoaAddress) {
+      getBalance(eoaAddress as `0x${string}`, WETH_ADDRESS as `0x${string}`)
+        .then(setEoaWethBalance)
+        .catch(() => setEoaWethBalance(null))
+    }
+  }, [eoaAddress])
+
+  useEffect(() => {
+    if (scaAddress) {
+      getBalance(scaAddress as `0x${string}`, WETH_ADDRESS as `0x${string}`)
+        .then(setAaWethBalance)
+        .catch(() => setAaWethBalance(null))
+    }
+  }, [scaAddress])
+
+  const formatBalance = (balance: bigint | null | undefined, decimals: number = 18) => {
+    if (balance == null) return '0.000000'
+    return parseFloat(formatUnits(balance, decimals)).toFixed(6)
+  }
 
   return (
     <div className="space-y-6">
-      <div className="text-center">
-        <h1 className="text-3xl font-bold text-gray-800 mb-2">账户管理</h1>
-        <p className="text-gray-600">查看您的钱包和智能账户信息</p>
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-white">账户概览</h1>
+        <button
+          onClick={() => window.location.reload()}
+          className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg text-sm transition-colors"
+        >
+          手动刷新
+        </button>
       </div>
 
       {/* 钱包连接 */}
       {!isConnected && (
-        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-6 text-center">
-          <p className="text-yellow-800 mb-4">请先连接钱包以查看账户信息</p>
+        <div className="bg-yellow-900/30 border border-yellow-700/50 rounded-lg p-6 text-center">
+          <p className="text-yellow-200 mb-4">请先连接钱包以查看账户信息</p>
           <WalletConnect />
         </div>
       )}
 
       {isConnected && (
-        <>
-          {/* EOA 账户信息 */}
-          <div className="bg-white rounded-lg shadow-md p-6">
-            <h2 className="text-xl font-bold text-gray-800 mb-4">EOA 账户（外部账户）</h2>
-            <div className="space-y-3">
-              <div>
-                <label className="text-sm font-medium text-gray-600">钱包地址</label>
-                <div className="mt-1 p-3 bg-gray-50 rounded-md font-mono text-sm break-all">{eoaAddress}</div>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* EOA 账户卡片 */}
+          <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-xl shadow-lg p-6 border border-gray-700">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-12 h-12 bg-red-500 rounded-lg flex items-center justify-center text-2xl">🧱</div>
+              <div className="flex-1">
+                <h2 className="text-lg font-bold text-white">EOA 地址</h2>
+                <div className="flex items-center gap-2 mt-1">
+                  <code className="text-sm text-gray-300 font-mono">
+                    {eoaAddress?.slice(0, 6)}...{eoaAddress?.slice(-4)}
+                  </code>
+                  <button
+                    onClick={() => navigator.clipboard.writeText(eoaAddress || '')}
+                    className="px-2 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded transition-colors"
+                  >
+                    复制
+                  </button>
+                  <a
+                    href={`https://sepolia.etherscan.io/address/${eoaAddress}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2 py-1 bg-blue-600 hover:bg-blue-500 text-white text-xs rounded transition-colors"
+                  >
+                    区块浏览器
+                  </a>
+                  <span className="px-2 py-1 bg-purple-600 text-white text-xs rounded">EOA</span>
+                </div>
+              </div>
+            </div>
+
+            {/* EOA 余额网格 */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">ETH</div>
+                <div className="text-xl font-bold text-white">{formatBalance(eoaEthBalance, 18)}</div>
+              </div>
+
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">WETH</div>
+                <div className="text-xl font-bold text-white">{formatBalance(eoaWethBalance, 18)}</div>
+              </div>
+
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">DAI</div>
+                <div className="text-xl font-bold text-white">{formatBalance(eoaDaiBalance, 18)}</div>
+              </div>
+
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">USDC</div>
+                <div className="text-xl font-bold text-white">{formatBalance(eoaUsdcBalance, 6)}</div>
               </div>
             </div>
           </div>
 
-          {/* AA 智能账户信息 */}
-          <div className="bg-white rounded-lg shadow-md p-6">
-            <h2 className="text-xl font-bold text-gray-800 mb-4">AA 智能账户</h2>
-            <div className="space-y-3">
-              <div>
-                <label className="text-sm font-medium text-gray-600">智能账户地址</label>
-                <div className="mt-1 p-3 bg-gray-50 rounded-md font-mono text-sm break-all">{scaAddress || '加载中...'}</div>
+          {/* AA 账户卡片 */}
+          <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-xl shadow-lg p-6 border border-gray-700">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-12 h-12 bg-yellow-500 rounded-lg flex items-center justify-center text-2xl">🧙</div>
+              <div className="flex-1">
+                <h2 className="text-lg font-bold text-white">AA 地址</h2>
+                <div className="flex items-center gap-2 mt-1">
+                  <code className="text-sm text-gray-300 font-mono">
+                    {scaAddress?.slice(0, 6)}...{scaAddress?.slice(-4)}
+                  </code>
+                  <button
+                    onClick={() => navigator.clipboard.writeText(scaAddress || '')}
+                    className="px-2 py-1 bg-gray-700 hover:bg-gray-600 text-white text-xs rounded transition-colors"
+                  >
+                    复制
+                  </button>
+                  <a
+                    href={`https://sepolia.etherscan.io/address/${scaAddress}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-2 py-1 bg-blue-600 hover:bg-blue-500 text-white text-xs rounded transition-colors"
+                  >
+                    区块浏览器
+                  </a>
+                  <span className="px-2 py-1 bg-purple-600 text-white text-xs rounded">AA</span>
+                </div>
+              </div>
+            </div>
+
+            {/* AA 余额网格 */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">ETH</div>
+                <div className="text-xl font-bold text-white">{formatBalance(aaEthBalance, 18)}</div>
+              </div>
+
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">WETH</div>
+                <div className="text-xl font-bold text-white">{formatBalance(aaWethBalance, 18)}</div>
+              </div>
+
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">DAI</div>
+                <div className="text-xl font-bold text-white">{formatBalance(aaDaiBalance, 18)}</div>
+              </div>
+
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">USDC</div>
+                <div className="text-xl font-bold text-white">{formatBalance(aaUsdcBalance, 6)}</div>
+              </div>
+
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">aWETH</div>
+                <div className="text-xl font-bold text-white">{formatBalance(aWethBalance, 18)}</div>
+              </div>
+
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">aDAI</div>
+                <div className="text-xl font-bold text-white">{formatBalance(aDaiBalance, 18)}</div>
+              </div>
+
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">aUSDC</div>
+                <div className="text-xl font-bold text-white">{formatBalance(aUsdcBalance, 6)}</div>
+              </div>
+
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">aLINK</div>
+                <div className="text-xl font-bold text-white">{formatBalance(aLinkBalance, 18)}</div>
               </div>
             </div>
           </div>
-
-          {/* 余额信息 */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="bg-gradient-to-br from-blue-500 to-blue-600 rounded-lg shadow-md p-6 text-white">
-              <div className="text-sm opacity-90 mb-2">USDC 余额</div>
-              <div className="text-3xl font-bold">{usdcBalance != null ? formatUnits(usdcBalance, 6) : '--'}</div>
-              <div className="text-sm opacity-90 mt-1">USDC</div>
-            </div>
-
-            <div className="bg-gradient-to-br from-purple-500 to-purple-600 rounded-lg shadow-md p-6 text-white">
-              <div className="text-sm opacity-90 mb-2">ETH 余额</div>
-              <div className="text-3xl font-bold">{ethBalance != null ? parseFloat(formatUnits(ethBalance, 18)).toFixed(4) : '--'}</div>
-              <div className="text-sm opacity-90 mt-1">ETH</div>
-            </div>
-          </div>
-
-          {/* AccountInfo 组件 */}
-          <AccountInfo />
-
-          {/* 操作按钮 */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <button className="bg-blue-600 text-white py-3 px-4 rounded-lg hover:bg-blue-700 transition-colors">查看交易历史</button>
-            <button className="bg-green-600 text-white py-3 px-4 rounded-lg hover:bg-green-700 transition-colors">导出账户数据</button>
-            <button className="bg-gray-600 text-white py-3 px-4 rounded-lg hover:bg-gray-700 transition-colors">账户设置</button>
-          </div>
-
-          {/* 安全提示 */}
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-            <h3 className="font-medium text-blue-900 mb-2">💡 关于智能账户</h3>
-            <ul className="text-sm text-blue-800 space-y-1 list-disc list-inside">
-              <li>智能账户（AA）是基于 ERC-4337 标准的合约钱包</li>
-              <li>可以实现批量操作、Gas 赞助等高级功能</li>
-              <li>由您的 EOA 账户控制，安全可靠</li>
-              <li>首次使用会自动部署，无需手动操作</li>
-            </ul>
-          </div>
-        </>
+        </div>
       )}
     </div>
   )

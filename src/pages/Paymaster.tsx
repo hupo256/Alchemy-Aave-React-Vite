@@ -1,5 +1,6 @@
 import { SimpleAaveDeposit } from '@/components/SimpleAaveDeposit'
 import { AaveBorrow } from '@/components/AaveBorrow'
+import { AaveWithdraw } from '@/components/AaveWithdraw'
 
 export default function PaymasterPage() {
   return (
@@ -9,6 +10,9 @@ export default function PaymasterPage() {
 
       {/* 借贷区域 */}
       <AaveBorrow />
+
+      {/* 提现区域 */}
+      <AaveWithdraw />
     </div>
   )
 }

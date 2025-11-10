@@ -1,11 +1,12 @@
 import { useAccount } from 'wagmi'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { parseUnits, formatUnits, type Hash } from 'viem'
 import { createAASmartAccount, sendUserOperation, waitForUserOperation } from '@/lib/aa'
-import { USDC_ADDRESS, DAI_ADDRESS, LINK_ADDRESS, AAVE_V3_POOL_ADDRESS } from '@/config/constants'
-import { useAaAddress, useUsdcBalance, useDaiBalance, useLinkBalance, useEthBalance } from '@/lib/queries'
+import { USDC_ADDRESS, DAI_ADDRESS, LINK_ADDRESS, WETH_ADDRESS, AAVE_V3_POOL_ADDRESS } from '@/config/constants'
+import { useAaAddress, useUsdcBalance, useDaiBalance, useLinkBalance, useEthBalance, useAaveUserAccountData } from '@/lib/queries'
 import { AAVE_POOL_ABI } from '@/contracts/abis'
 import { encodeFunctionData } from 'viem'
+import { getBalance } from '@/lib/balance'
 
 /**
  * AaveBorrow - Aave 借贷组件
@@ -22,18 +23,48 @@ export function AaveBorrow() {
   const [txHash, setTxHash] = useState<Hash | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [statusLog, setStatusLog] = useState<string[]>([])
-  const [selectedToken, setSelectedToken] = useState<'USDC' | 'DAI' | 'LINK'>('USDC')
+  const [selectedToken, setSelectedToken] = useState<'USDC' | 'DAI' | 'LINK' | 'WETH'>('USDC')
+  const [aaWeth, setAaWeth] = useState<bigint | null>(null)
 
   const { data: scaAddress } = useAaAddress(isConnected && eoaAddress ? (eoaAddress as `0x${string}`) : undefined)
   const { data: aaUsdc, refetch: refetchUsdc } = useUsdcBalance(scaAddress)
   const { data: aaDai, refetch: refetchDai } = useDaiBalance(scaAddress)
   const { data: aaLink, refetch: refetchLink } = useLinkBalance(scaAddress)
   const { data: aaEth, refetch: refetchEth } = useEthBalance(scaAddress)
+  const { data: userAccountData } = useAaveUserAccountData(scaAddress)
+
+  // 加载 WETH 余额
+  useEffect(() => {
+    if (scaAddress) {
+      getBalance(scaAddress as `0x${string}`, WETH_ADDRESS as `0x${string}`)
+        .then(setAaWeth)
+        .catch(() => setAaWeth(null))
+    }
+  }, [scaAddress])
 
   // 获取当前选择的代币信息
-  const currentTokenAddress = selectedToken === 'USDC' ? USDC_ADDRESS : selectedToken === 'DAI' ? DAI_ADDRESS : LINK_ADDRESS
-  const currentTokenBalance = selectedToken === 'USDC' ? aaUsdc : selectedToken === 'DAI' ? aaDai : aaLink
+  const currentTokenAddress =
+    selectedToken === 'USDC' ? USDC_ADDRESS : selectedToken === 'DAI' ? DAI_ADDRESS : selectedToken === 'LINK' ? LINK_ADDRESS : WETH_ADDRESS
+  const currentTokenBalance =
+    selectedToken === 'USDC' ? aaUsdc : selectedToken === 'DAI' ? aaDai : selectedToken === 'LINK' ? aaLink : aaWeth
   const currentTokenDecimals = selectedToken === 'USDC' ? 6 : 18
+
+  // 计算可借额度（基于 availableBorrowsBase，以 USD 为单位，8位小数）
+  const availableBorrowInUsd = userAccountData?.availableBorrowsBase ? parseFloat(formatUnits(userAccountData.availableBorrowsBase, 8)) : 0
+
+  // 计算健康因子（1e18 精度）
+  const healthFactor = userAccountData?.healthFactor ? parseFloat(formatUnits(userAccountData.healthFactor, 18)) : null
+
+  // 健康因子状态判断
+  const getHealthFactorStatus = (hf: number | null) => {
+    if (hf === null || hf === Infinity) return { color: 'text-gray-500', bgColor: 'bg-gray-100', label: '无债务', icon: '⚪' }
+    if (hf < 1.1) return { color: 'text-red-600', bgColor: 'bg-red-100', label: '危险', icon: '🔴' }
+    if (hf < 1.5) return { color: 'text-orange-600', bgColor: 'bg-orange-100', label: '警告', icon: '🟠' }
+    if (hf < 2) return { color: 'text-yellow-600', bgColor: 'bg-yellow-100', label: '一般', icon: '🟡' }
+    return { color: 'text-green-600', bgColor: 'bg-green-100', label: '健康', icon: '🟢' }
+  }
+
+  const healthFactorStatus = getHealthFactorStatus(healthFactor)
 
   // 手动刷新余额
   const toRefreshBalance = async () => {
@@ -148,14 +179,65 @@ export function AaveBorrow() {
 
         {isConnected && (
           <div className="space-y-5">
+            {/* 健康因子显示 */}
+            {userAccountData && (
+              <div
+                className={`${healthFactorStatus.bgColor} border-2 ${healthFactorStatus.color.replace('text-', 'border-')} rounded-xl p-4`}
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <span className="text-2xl">{healthFactorStatus.icon}</span>
+                    <div>
+                      <div className="text-sm font-semibold text-gray-700">健康因子</div>
+                      <div className={`text-2xl font-bold ${healthFactorStatus.color}`}>
+                        {healthFactor === null || healthFactor === Infinity ? '∞' : healthFactor.toFixed(2)}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div
+                      className={`px-3 py-1 rounded-full text-sm font-semibold ${healthFactorStatus.bgColor} ${healthFactorStatus.color}`}
+                    >
+                      {healthFactorStatus.label}
+                    </div>
+                    <div className="text-xs text-gray-600 mt-2">
+                      {healthFactor && healthFactor < 2 && healthFactor !== Infinity ? '建议增加抵押品或偿还部分债务' : '状态良好'}
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-3 pt-3 border-t border-gray-300 grid grid-cols-3 gap-3 text-xs">
+                  <div>
+                    <div className="text-gray-600">总抵押品</div>
+                    <div className="font-semibold text-gray-800">
+                      $
+                      {userAccountData.totalCollateralBase
+                        ? parseFloat(formatUnits(userAccountData.totalCollateralBase, 8)).toFixed(2)
+                        : '0.00'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-600">总债务</div>
+                    <div className="font-semibold text-gray-800">
+                      ${userAccountData.totalDebtBase ? parseFloat(formatUnits(userAccountData.totalDebtBase, 8)).toFixed(2) : '0.00'}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-gray-600">可借额度</div>
+                    <div className="font-semibold text-gray-800">${availableBorrowInUsd.toFixed(2)}</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* 代币选择 */}
             <div className="space-y-3">
               <label className="block text-sm font-semibold text-gray-700">选择借贷资产</label>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-4 gap-3">
                 {[
                   { token: 'USDC' as const, balance: aaUsdc, decimals: 6, bgColor: 'bg-blue-100' },
                   { token: 'DAI' as const, balance: aaDai, decimals: 18, bgColor: 'bg-yellow-100' },
                   { token: 'LINK' as const, balance: aaLink, decimals: 18, bgColor: 'bg-blue-200' },
+                  { token: 'WETH' as const, balance: aaWeth, decimals: 18, bgColor: 'bg-purple-100' },
                 ].map(({ token, balance, decimals, bgColor }) => (
                   <button
                     key={token}
@@ -184,51 +266,55 @@ export function AaveBorrow() {
             </div>
 
             {/* 借贷金额输入 */}
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-gray-700">借贷金额</label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="0.00"
-                  className="w-full px-4 py-3 text-lg border-2 border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
-                  disabled={isBorrowing}
-                />
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">{selectedToken}</div>
+            <div className="flex items-center justify-between space-y-2 gap-4">
+              <div className="flex-1">
+                <label className="block text-sm font-semibold text-gray-700">借贷金额</label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="0.00"
+                    className="w-full px-4 py-3 text-lg border-2 border-gray-200 rounded-xl focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 transition-all"
+                    disabled={isBorrowing}
+                  />
+                  <div className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">{selectedToken}</div>
+                </div>
+                <div className="flex items-center justify-between text-xs mt-2">
+                  <span className="text-gray-500">
+                    钱包余额:{' '}
+                    {currentTokenBalance != null ? parseFloat(formatUnits(currentTokenBalance, currentTokenDecimals)).toFixed(4) : '--'}{' '}
+                    {selectedToken}
+                  </span>
+                  <span className="text-orange-600 font-medium">
+                    {availableBorrowInUsd > 0 ? `可借额度: ≈ $${availableBorrowInUsd.toFixed(2)} USD` : '可借额度: 需要先存入抵押品'}
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-gray-500">
-                  钱包余额:{' '}
-                  {currentTokenBalance != null ? parseFloat(formatUnits(currentTokenBalance, currentTokenDecimals)).toFixed(4) : '--'}{' '}
-                  {selectedToken}
-                </span>
-                <span className="text-orange-600 font-medium">可借额度将根据您的抵押品计算</span>
-              </div>
-            </div>
 
-            {/* 借贷按钮 */}
-            <button
-              onClick={handleBorrow}
-              disabled={isBorrowing || !amount || !scaAddress}
-              className="w-full bg-gradient-to-r from-orange-600 to-red-600 text-white py-3 px-4 rounded-xl font-semibold hover:from-orange-700 hover:to-red-700 disabled:from-gray-400 disabled:to-gray-400 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl"
-            >
-              {isBorrowing ? (
-                <span className="flex items-center justify-center gap-2">
-                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    />
-                  </svg>
-                  借贷中...
-                </span>
-              ) : (
-                `从 Aave 借贷 ${selectedToken}`
-              )}
-            </button>
+              {/* 借贷按钮 */}
+              <button
+                onClick={handleBorrow}
+                disabled={isBorrowing || !amount || !scaAddress}
+                className="w-48 bg-gradient-to-r from-orange-600 to-red-600 text-white py-3 px-4 rounded-xl font-semibold hover:from-orange-700 hover:to-red-700 disabled:from-gray-400 disabled:to-gray-400 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl"
+              >
+                {isBorrowing ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                      />
+                    </svg>
+                    借贷中...
+                  </span>
+                ) : (
+                  `从 Aave 借贷 ${selectedToken}`
+                )}
+              </button>
+            </div>
           </div>
         )}
 

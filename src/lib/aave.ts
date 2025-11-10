@@ -51,6 +51,26 @@ export function createAaveDepositCall(
 }
 
 /**
+ * Create Aave withdraw transaction data
+ */
+export function createAaveWithdrawCall(
+  tokenAddress: Address,
+  amount: bigint,
+  to: Address
+): { to: Address; data: `0x${string}`; value: bigint } {
+  const data = encodeFunctionData({
+    abi: AAVE_POOL_ABI,
+    functionName: 'withdraw',
+    args: [tokenAddress, amount, to],
+  })
+  return {
+    to: AAVE_V3_POOL_ADDRESS,
+    data,
+    value: 0n,
+  }
+}
+
+/**
  * Create a supertransaction: approve + deposit in one UserOperation
  */
 export function createAaveDepositSupertransaction(

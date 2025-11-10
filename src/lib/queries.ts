@@ -4,7 +4,20 @@ import { getBalance } from '@/lib/balance'
 import { getUsdcBalance } from '@/lib/usdc'
 import { getAllowance, getErc20Balance } from '@/lib/erc20'
 import { createAASmartAccount } from '@/lib/aa'
-import { AAVE_V3_POOL_ADDRESS, USDC_ADDRESS, AAVE_AUSDC_ADDRESS, DAI_ADDRESS, LINK_ADDRESS } from '@/config/constants'
+import {
+  AAVE_V3_POOL_ADDRESS,
+  USDC_ADDRESS,
+  AAVE_AUSDC_ADDRESS,
+  DAI_ADDRESS,
+  LINK_ADDRESS,
+  WETH_ADDRESS,
+  CHAIN,
+  AAVE_PROTOCOL_DATA_PROVIDER_ADDRESS,
+} from '@/config/constants'
+import { AAVE_PROTOCOL_DATA_PROVIDER_ABI } from '@/contracts/abis'
+import { createPublicClient, http } from 'viem'
+import { discoverDataProviderFromPool } from '@/lib/aave'
+import { AAVE_POOL_ABI } from '@/contracts/abis'
 
 export const qk = {
   aaAddress: (eoa?: Address | null) => ['aa-address', eoa] as const,
@@ -73,39 +86,57 @@ export function useAllowanceUSDC(owner?: Address | null, spender: Address = AAVE
 
 // Query Aave aToken balances (interest-bearing tokens representing deposits)
 export function useAaveLinkBalance(addr?: Address | null) {
-  const aLinkToken = (import.meta.env.VITE_AAVE_ALINK_ADDRESS || '0x3FfAf50D4F4E96eB78f2407c090b72e86eCaed24') as Address
   return useQuery({
-    queryKey: qk.erc20(aLinkToken, addr),
-    enabled: !!addr && !!aLinkToken,
-    queryFn: () => getErc20Balance(aLinkToken, addr as Address),
+    queryKey: ['aave', 'aTokenBalance', 'LINK', addr],
+    enabled: Boolean(addr),
+    queryFn: async () => {
+      const aTokenAddr = await getATokenAddressForAsset(LINK_ADDRESS as Address)
+      return getErc20Balance(aTokenAddr, addr as Address)
+    },
   })
 }
 
 export function useAaveDaiBalance(addr?: Address | null) {
-  const aDaiToken = (import.meta.env.VITE_AAVE_ADAI_ADDRESS || '0x29598b72eb5CeBd806C5dCD549490FdA35B13cD8') as Address
   return useQuery({
-    queryKey: qk.erc20(aDaiToken, addr),
-    enabled: !!addr && !!aDaiToken,
-    queryFn: () => getErc20Balance(aDaiToken, addr as Address),
+    queryKey: ['aave', 'aTokenBalance', 'DAI', addr],
+    enabled: Boolean(addr),
+    queryFn: async () => {
+      const aTokenAddr = await getATokenAddressForAsset(DAI_ADDRESS as Address)
+      return getErc20Balance(aTokenAddr, addr as Address)
+    },
   })
 }
 
 export function useAaveWethBalance(addr?: Address | null) {
-  const aWethToken = (import.meta.env.VITE_AAVE_AWETH_ADDRESS || '0x5b071b590a59395fE4025A0Ccc1FcC931AAc1830') as Address
   return useQuery({
-    queryKey: qk.erc20(aWethToken, addr),
-    enabled: !!addr && !!aWethToken,
-    queryFn: () => getErc20Balance(aWethToken, addr as Address),
+    queryKey: ['aave', 'aTokenBalance', 'WETH', addr],
+    enabled: Boolean(addr),
+    queryFn: async () => {
+      const aTokenAddr = await getATokenAddressForAsset(WETH_ADDRESS as Address)
+      return getErc20Balance(aTokenAddr, addr as Address)
+    },
   })
 }
 
+// aUSDC balance
 export function useATokenBalance(addr?: Address | null) {
-  const aToken = (AAVE_AUSDC_ADDRESS || '') as Address
+  /**
+   * 优先使用常量中的 aUSDC 地址；若未提供，则通过 DataProvider 动态发现
+   */
   return useQuery({
-    queryKey: qk.erc20(aToken, addr),
-    enabled: Boolean(addr && AAVE_AUSDC_ADDRESS),
-    queryFn: () => getErc20Balance(aToken, addr as Address),
-    // 关闭自动轮询，改为手动刷新
+    queryKey: ['aave', 'aTokenBalance', 'USDC', addr],
+    enabled: Boolean(addr),
+    queryFn: async () => {
+      try {
+        const aTokenAddr = await getATokenAddressForAsset(USDC_ADDRESS as Address)
+        return getErc20Balance(aTokenAddr, addr as Address)
+      } catch {
+        if (AAVE_AUSDC_ADDRESS && (AAVE_AUSDC_ADDRESS as string).length > 0) {
+          return getErc20Balance(AAVE_AUSDC_ADDRESS as Address, addr as Address)
+        }
+        throw new Error('无法获取 aUSDC 地址')
+      }
+    },
   })
 }
 
@@ -127,46 +158,96 @@ export function useInvalidate() {
 import { useReadContract } from 'wagmi'
 import { erc20Abi } from 'viem'
 
-// Aave Pool 合约地址 (Sepolia测试网)
-// const AAVE_POOL_ADDRESS = '0x7b5C526B7F8dfdff278b4a3e0450832b4D5F8C64'
-//
-// Debt Token 合约地址 (Sepolia测试网)
-const DEBT_TOKEN_ADDRESSES = {
-  WETH: '0xe50fA9b3c56FfB159cB0FCA61F5c9D750e8128c8' as Address,
-  LINK: '0x98985758536F61C2A9354C7632c68969b3a3353b' as Address,
-  DAI: '0x8Eb270e296023E9D92081512882bbE3915934c11' as Address,
-  USDC: '0x8d5E1225981359E2E09A3AB8F5c353bB94bb6d78' as Address,
+// 动态读取指定底层资产的 aToken 地址
+async function getATokenAddressForAsset(asset: Address): Promise<Address> {
+  const publicClient = createPublicClient({ chain: CHAIN, transport: http() })
+  const provider = (AAVE_PROTOCOL_DATA_PROVIDER_ADDRESS as Address) || (await discoverDataProviderFromPool())
+  const [aToken] = (await publicClient.readContract({
+    address: provider,
+    abi: AAVE_PROTOCOL_DATA_PROVIDER_ABI,
+    functionName: 'getReserveTokensAddresses',
+    args: [asset],
+  })) as [Address, Address, Address]
+  return aToken
 }
 
-// 获取用户在Aave中的债务余额
-export const useUserDebtBalance = (userAddress: `0x${string}` | undefined, assetAddress: `0x${string}`) => {
-  return useReadContract({
-    address: assetAddress,
-    abi: erc20Abi,
-    functionName: 'balanceOf',
-    args: userAddress ? [userAddress] : undefined,
-    query: {
-      enabled: !!userAddress,
+// 动态读取指定底层资产的 variable debt token 地址
+async function getVariableDebtTokenAddressForAsset(asset: Address): Promise<Address> {
+  const publicClient = createPublicClient({ chain: CHAIN, transport: http() })
+  const provider = (AAVE_PROTOCOL_DATA_PROVIDER_ADDRESS as Address) || (await discoverDataProviderFromPool())
+  const [, , variableDebtToken] = (await publicClient.readContract({
+    address: provider,
+    abi: AAVE_PROTOCOL_DATA_PROVIDER_ABI,
+    functionName: 'getReserveTokensAddresses',
+    args: [asset],
+  })) as [Address, Address, Address]
+  return variableDebtToken
+}
+
+// 获取用户在Aave中的 variable debt 余额（自动发现 token 地址）
+export const useUserDebtBalance = (userAddress: `0x${string}` | undefined, underlyingAsset: `0x${string}`) => {
+  return useQuery({
+    queryKey: ['aave', 'variableDebtBalance', underlyingAsset, userAddress],
+    enabled: !!userAddress && !!underlyingAsset,
+    queryFn: async () => {
+      const debtToken = await getVariableDebtTokenAddressForAsset(underlyingAsset as Address)
+      // 直接复用 ERC20 balance 查询
+      return getErc20Balance(debtToken, userAddress as Address)
     },
   })
 }
 
 // Variable Debt ETH 余额
 export const useVariableDebtEthBalance = (userAddress: `0x${string}` | undefined) => {
-  return useUserDebtBalance(userAddress, DEBT_TOKEN_ADDRESSES.WETH)
+  // 注意：ETH 债务基于 WETH 储备
+  return useUserDebtBalance(userAddress, WETH_ADDRESS as Address)
 }
 
 // Variable Debt LINK 余额
 export const useVariableDebtLinkBalance = (userAddress: `0x${string}` | undefined) => {
-  return useUserDebtBalance(userAddress, DEBT_TOKEN_ADDRESSES.LINK)
+  return useUserDebtBalance(userAddress, LINK_ADDRESS as Address)
 }
 
 // Variable Debt DAI 余额
 export const useVariableDebtDaiBalance = (userAddress: `0x${string}` | undefined) => {
-  return useUserDebtBalance(userAddress, DEBT_TOKEN_ADDRESSES.DAI)
+  return useUserDebtBalance(userAddress, DAI_ADDRESS as Address)
 }
 
 // Variable Debt USDC 余额
 export const useVariableDebtUsdcBalance = (userAddress: `0x${string}` | undefined) => {
-  return useUserDebtBalance(userAddress, DEBT_TOKEN_ADDRESSES.USDC)
+  return useUserDebtBalance(userAddress, USDC_ADDRESS as Address)
+}
+
+/**
+ * 动态获取 Aave 用户账户数据（包含健康因子）
+ */
+export function useAaveUserAccountData(user?: Address | null) {
+  return useQuery({
+    queryKey: ['aave', 'userAccountData', user],
+    enabled: Boolean(user),
+    queryFn: async () => {
+      const publicClient = createPublicClient({ chain: CHAIN, transport: http() })
+      const result = (await publicClient.readContract({
+        address: AAVE_V3_POOL_ADDRESS as Address,
+        abi: AAVE_POOL_ABI,
+        functionName: 'getUserAccountData',
+        args: [user as Address],
+      })) as [
+        bigint, // totalCollateralBase
+        bigint, // totalDebtBase
+        bigint, // availableBorrowsBase
+        bigint, // currentLiquidationThreshold
+        bigint, // ltv
+        bigint // healthFactor (wad 1e18)
+      ]
+      return {
+        totalCollateralBase: result[0],
+        totalDebtBase: result[1],
+        availableBorrowsBase: result[2],
+        currentLiquidationThreshold: result[3],
+        ltv: result[4],
+        healthFactor: result[5],
+      }
+    },
+  })
 }

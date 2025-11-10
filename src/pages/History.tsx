@@ -15,14 +15,14 @@ export default function HistoryPage() {
 
   useEffect(() => {
     if (!scaAddress) return
-    // fetchAaveHistory(scaAddress as `0x${string}`)
-    //   .then((events) => {
-    //     console.log('Fetched Aave History Events:', events)
-    //     setDataList(events)
-    //   })
-    //   .catch((error) => {
-    //     console.error('Error fetching Aave history:', error)
-    //   })
+    fetchAaveHistory(scaAddress as `0x${string}`)
+      .then((events) => {
+        // console.log('Fetched Aave History Events:', events)
+        setDataList(events)
+      })
+      .catch((error) => {
+        console.error('Error fetching Aave history:', error)
+      })
   }, [scaAddress])
 
   const filteredHistory = filterType === 'all' ? dataList : dataList.filter((item) => item.type === filterType)

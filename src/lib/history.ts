@@ -44,13 +44,6 @@ export const AAVE_EVENTS = {
   Withdraw: parseAbiItem('event Withdraw(address indexed reserve,address indexed user,address indexed to,uint256 amount)'),
 } as const
 
-export const EVENT_SIGNATURES = {
-  Supply: '0x2b627736bca15cd5381dcf80b0d2a7c33fa89f30bdd6b24a168268f37ff2e05f' as `0x${string}`,
-  Borrow: '0xb3d084820fb1a9decffb176436bd02558d15fac9b0ddfed8c465bc7359d7dce0' as `0x${string}`,
-  Repay: '0xa534c8dbe71f871f9f3530e97a74601fea17b426cae02e1c5aee42c96c784051' as `0x${string}`,
-  Withdraw: '0x3115d1449a7b732c986cba18244e897a450f61e1bb8d589cd2e69e6c8924f9f7' as `0x${string}`,
-}
-
 export const TOKEN_SYMBOLS: Record<string, { symbol: string; decimals: number }> = {
   '0x94a9d9ac8a22534e3faca9f4e7f2e2cf85d5e4c8': { symbol: 'USDC', decimals: 6 },
   '0xff34b3d4aee8ddcd6f9afffb6fe49bd371b8a357': { symbol: 'DAI', decimals: 18 },
@@ -60,50 +53,28 @@ export const TOKEN_SYMBOLS: Record<string, { symbol: string; decimals: number }>
 
 async function parseAaveLog(log: Log): Promise<ParsedEvent | null> {
   try {
-    let decoded: DecodedEventLog | null = null
-
-    switch (log.topics[0]) {
-      case EVENT_SIGNATURES.Supply:
-        {
-          const result = decodeEventLog({
-            abi: [AAVE_EVENTS.Supply],
-            data: log.data,
-            topics: log.topics,
-          })
-          decoded = { eventName: 'deposit', args: result.args as any }
-        }
-        break
-      case EVENT_SIGNATURES.Borrow:
-        {
-          const result = decodeEventLog({
-            abi: [AAVE_EVENTS.Borrow],
-            data: log.data,
-            topics: log.topics,
-          })
-          decoded = { eventName: 'borrow', args: result.args as any }
-        }
-        break
-      case EVENT_SIGNATURES.Repay:
-        {
-          const result = decodeEventLog({
-            abi: [AAVE_EVENTS.Repay],
-            data: log.data,
-            topics: log.topics,
-          })
-          decoded = { eventName: 'repay', args: result.args as any }
-        }
-        break
-      case EVENT_SIGNATURES.Withdraw:
-        {
-          const result = decodeEventLog({
-            abi: [AAVE_EVENTS.Withdraw],
-            data: log.data,
-            topics: log.topics,
-          })
-          decoded = { eventName: 'withdraw', args: result.args as any }
-        }
-        break
+    // 更健壮：不依赖预计算的 topic 常量，逐个尝试解码
+    const nameMap: { [K in keyof typeof AAVE_EVENTS]: ParsedEvent['type'] } = {
+      Supply: 'deposit',
+      Borrow: 'borrow',
+      Repay: 'repay',
+      Withdraw: 'withdraw',
     }
+
+    const tryDecode = <T extends keyof typeof AAVE_EVENTS>(key: T): DecodedEventLog | null => {
+      try {
+        const result = decodeEventLog({
+          abi: [AAVE_EVENTS[key]],
+          data: log.data,
+          topics: log.topics,
+        })
+        return { eventName: nameMap[key], args: result.args as DecodedEventLog['args'] }
+      } catch {
+        return null
+      }
+    }
+
+    const decoded = tryDecode('Supply') || tryDecode('Borrow') || tryDecode('Repay') || tryDecode('Withdraw')
 
     if (!decoded) {
       return null
@@ -138,18 +109,93 @@ async function parseAaveLog(log: Log): Promise<ParsedEvent | null> {
 
 export async function fetchAaveHistory(accountAddress: `0x${string}`): Promise<ParsedEvent[]> {
   try {
-    const logs = await publicClient.getLogs({
-      address: AAVE_V3_POOL_ADDRESS as `0x${string}`,
-      events: Object.values(AAVE_EVENTS),
-      fromBlock: 9597000n,
-      toBlock: 'latest',
-      args: {
-        onBehalfOf: accountAddress,
-        user: accountAddress,
-      } as any,
-    })
+    const MAX_BLOCK_SPAN = 900n
+    const MAX_CHUNKS = 15 // 最多扫描 15 个窗口 ≈ 13.5k 区块
+    const TARGET_EVENT_COUNT = 200 // 足够覆盖近期操作
+    const MAX_EMPTY_CHUNKS = 5 // 连续空窗口上限
 
-    const events = await Promise.all(logs.map(parseAaveLog))
+    const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+    const latest = await publicClient.getBlockNumber()
+
+    type EventArgs = Partial<{
+      reserve: `0x${string}`
+      user: `0x${string}`
+      onBehalfOf: `0x${string}`
+      repayer: `0x${string}`
+      to: `0x${string}`
+    }>
+    type EventConfig = { key: keyof typeof AAVE_EVENTS; argsList: EventArgs[] }
+
+    const eventConfigs: EventConfig[] = [
+      { key: 'Supply', argsList: [{ onBehalfOf: accountAddress }] },
+      { key: 'Borrow', argsList: [{ onBehalfOf: accountAddress }] },
+      { key: 'Repay', argsList: [{ user: accountAddress }, { repayer: accountAddress }] },
+      { key: 'Withdraw', argsList: [{ user: accountAddress }, { to: accountAddress }] },
+    ]
+
+    const seen = new Set<string>()
+    const collected: Log[] = []
+
+    let chunksProcessed = 0
+    let end = latest
+    let emptyChunks = 0
+
+    while (end >= 0n && chunksProcessed < MAX_CHUNKS) {
+      const start = end >= MAX_BLOCK_SPAN ? end - MAX_BLOCK_SPAN : 0n
+      const beforeChunk = collected.length
+
+      for (const config of eventConfigs) {
+        for (const args of config.argsList) {
+          let attempts = 0
+          while (attempts < 3) {
+            try {
+              const chunkLogs = await publicClient.getLogs({
+                address: AAVE_V3_POOL_ADDRESS as `0x${string}`,
+                event: AAVE_EVENTS[config.key],
+                fromBlock: start,
+                toBlock: end,
+                args,
+              })
+              for (const log of chunkLogs) {
+                const key = `${log.transactionHash}-${log.logIndex}`
+                if (!seen.has(key)) {
+                  seen.add(key)
+                  collected.push(log)
+                }
+              }
+              break
+            } catch (err) {
+              attempts += 1
+              if (attempts >= 3) {
+                console.warn('getLogs failed, skip chunk', {
+                  event: config.key,
+                  from: start.toString(),
+                  to: end.toString(),
+                  error: err,
+                })
+                break
+              }
+              await sleep(150 * attempts)
+            }
+          }
+          await sleep(80)
+        }
+      }
+
+      if (start === 0n || collected.length >= TARGET_EVENT_COUNT) {
+        break
+      }
+
+      emptyChunks = collected.length === beforeChunk ? emptyChunks + 1 : 0
+      if (emptyChunks >= MAX_EMPTY_CHUNKS) {
+        break
+      }
+
+      end = start - 1n
+      chunksProcessed += 1
+    }
+
+    const events = await Promise.all(collected.map(parseAaveLog))
     console.log('[fetchAaveHistory ] Parsed Events:', events)
 
     return events.filter((event): event is ParsedEvent => event !== null).sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())

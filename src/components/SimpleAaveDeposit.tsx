@@ -1,5 +1,5 @@
 import { useAccount } from 'wagmi'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { parseUnits, formatUnits, type Hash } from 'viem'
 import { depositWithFallback } from '@/lib/depositWithFallback'
 import { USDC_ADDRESS, DAI_ADDRESS, LINK_ADDRESS } from '@/config/constants'
@@ -29,10 +29,40 @@ export function SimpleAaveDeposit() {
   const { data: aaLink, refetch: refetchLink } = useLinkBalance(scaAddress)
   const { data: aaEth, refetch: refetchEth } = useEthBalance(scaAddress)
 
-  // 获取当前选择的代币信息
-  const currentTokenAddress = selectedToken === 'USDC' ? USDC_ADDRESS : selectedToken === 'DAI' ? DAI_ADDRESS : LINK_ADDRESS
-  const currentTokenBalance = selectedToken === 'USDC' ? aaUsdc : selectedToken === 'DAI' ? aaDai : aaLink
-  const currentTokenDecimals = selectedToken === 'USDC' ? 6 : 18
+  // 数据驱动的资产元数据（仅充值支持的资产）
+  const assetMeta = useMemo(
+    () => [
+      {
+        id: 'USDC' as const,
+        label: 'USDC',
+        address: USDC_ADDRESS as `0x${string}`,
+        decimals: 6,
+        balance: aaUsdc ?? 0n,
+        icon: '💵',
+        bgColor: 'bg-blue-100',
+      },
+      {
+        id: 'DAI' as const,
+        label: 'DAI',
+        address: DAI_ADDRESS as `0x${string}`,
+        decimals: 18,
+        balance: aaDai ?? 0n,
+        icon: '💰',
+        bgColor: 'bg-yellow-100',
+      },
+      {
+        id: 'LINK' as const,
+        label: 'LINK',
+        address: LINK_ADDRESS as `0x${string}`,
+        decimals: 18,
+        balance: aaLink ?? 0n,
+        icon: '🔗',
+        bgColor: 'bg-blue-200',
+      },
+    ],
+    [aaUsdc, aaDai, aaLink]
+  )
+  const selectedAsset = useMemo(() => assetMeta.find((a) => a.id === selectedToken)!, [assetMeta, selectedToken])
 
   // 手动刷新余额
   const toRefreshBalance = async () => {
@@ -63,14 +93,14 @@ export function SimpleAaveDeposit() {
       addLog('开始充值流程...')
 
       // 检查代币余额
-      const amountWei = parseUnits(amount, currentTokenDecimals)
-      const tokenBalance = currentTokenBalance ?? 0n
+      const amountWei = parseUnits(amount, selectedAsset.decimals)
+      const tokenBalance = selectedAsset.balance ?? 0n
 
       if (tokenBalance < amountWei) {
         throw new Error(
           `${selectedToken} 余额不足：当前 ${formatUnits(
             tokenBalance,
-            currentTokenDecimals
+            selectedAsset.decimals
           )} ${selectedToken}，需要 ${amount} ${selectedToken}`
         )
       }
@@ -79,10 +109,10 @@ export function SimpleAaveDeposit() {
       const result = await depositWithFallback({
         eoaAddress: eoaAddress as `0x${string}`,
         smartAccountAddress: scaAddress as `0x${string}`,
-        tokenAddress: currentTokenAddress as `0x${string}`,
-        tokenSymbol: selectedToken,
+        tokenAddress: selectedAsset.address,
+        tokenSymbol: selectedAsset.id,
         amount,
-        decimals: currentTokenDecimals,
+        decimals: selectedAsset.decimals,
         ethBalance: aaEth ?? 0n,
         onLog: addLog,
       })
@@ -142,7 +172,6 @@ export function SimpleAaveDeposit() {
             </div>
           </div>
 
-          {/* 余额卡片网格 */}
           {/* 余额卡片网格 */}
           <div className="grid grid-cols-4 gap-4">
             {/* USDC 余额 */}
@@ -219,11 +248,7 @@ export function SimpleAaveDeposit() {
             <div className="space-y-3">
               <label className="block text-sm font-semibold text-gray-700">选择充值代币</label>
               <div className="grid grid-cols-3 gap-3">
-                {[
-                  { token: 'USDC' as const, balance: aaUsdc, decimals: 6, icon: '💵', bgColor: 'bg-blue-100' },
-                  { token: 'DAI' as const, balance: aaDai, decimals: 18, icon: '💰', bgColor: 'bg-yellow-100' },
-                  { token: 'LINK' as const, balance: aaLink, decimals: 18, icon: '🔗', bgColor: 'bg-blue-200' },
-                ].map(({ token, balance, decimals, icon, bgColor }) => (
+                {assetMeta.map(({ id: token, balance, decimals, icon, bgColor }) => (
                   <button
                     key={token}
                     onClick={() => setSelectedToken(token)}
@@ -249,57 +274,62 @@ export function SimpleAaveDeposit() {
             </div>
 
             {/* 充值表单 */}
-            <div className="space-y-2">
-              <label className="block text-sm font-semibold text-gray-700">充值金额</label>
-              <div className="relative">
-                <input
-                  type="text"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  placeholder="0.00"
-                  className="w-full px-4 py-3 text-lg border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all"
-                  disabled={isDepositing}
-                />
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">{selectedToken}</div>
+            <div className="flex items-center justify-between space-y-2 gap-4">
+              <div className="flex-1">
+                <label className="block text-sm font-semibold text-gray-700">充值金额</label>
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={amount}
+                    onChange={(e) => setAmount(e.target.value)}
+                    placeholder="0.00"
+                    className="w-full px-4 py-3 text-lg border-2 border-gray-200 rounded-xl focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition-all"
+                    disabled={isDepositing}
+                  />
+                  <div className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 font-medium">{selectedToken}</div>
+                </div>
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-gray-500">
+                    余额:{' '}
+                    {selectedAsset.balance != null
+                      ? parseFloat(formatUnits(selectedAsset.balance, selectedAsset.decimals)).toFixed(4)
+                      : '--'}{' '}
+                    {selectedToken}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => selectedAsset.balance && setAmount(formatUnits(selectedAsset.balance, selectedAsset.decimals))}
+                    className="text-blue-600 hover:text-blue-700 font-medium"
+                    disabled={isDepositing || !selectedAsset.balance}
+                  >
+                    最大
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-gray-500">
-                  余额: {currentTokenBalance != null ? parseFloat(formatUnits(currentTokenBalance, currentTokenDecimals)).toFixed(4) : '--'}{' '}
-                  {selectedToken}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => currentTokenBalance && setAmount(formatUnits(currentTokenBalance, currentTokenDecimals))}
-                  className="text-blue-600 hover:text-blue-700 font-medium"
-                  disabled={isDepositing || !currentTokenBalance}
-                >
-                  最大
-                </button>
-              </div>
-            </div>
 
-            {/* 充值按钮 */}
-            <button
-              onClick={handleDeposit}
-              disabled={isDepositing || !amount || !scaAddress}
-              className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3 px-4 rounded-xl font-semibold hover:from-blue-700 hover:to-indigo-700 disabled:from-gray-400 disabled:to-gray-400 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl"
-            >
-              {isDepositing ? (
-                <span className="flex items-center justify-center gap-2">
-                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path
-                      className="opacity-75"
-                      fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                    />
-                  </svg>
-                  充值中...
-                </span>
-              ) : (
-                `充值 ${selectedToken} 到 Aave`
-              )}
-            </button>
+              {/* 充值按钮 */}
+              <button
+                onClick={handleDeposit}
+                disabled={isDepositing || !amount || !scaAddress}
+                className="w-48 bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3 px-4 rounded-xl font-semibold hover:from-blue-700 hover:to-indigo-700 disabled:from-gray-400 disabled:to-gray-400 disabled:cursor-not-allowed transition-all shadow-lg hover:shadow-xl"
+              >
+                {isDepositing ? (
+                  <span className="flex items-center justify-center gap-2">
+                    <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                      <path
+                        className="opacity-75"
+                        fill="currentColor"
+                        d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                      />
+                    </svg>
+                    充值中...
+                  </span>
+                ) : (
+                  `充值 ${selectedToken} 到 Aave`
+                )}
+              </button>
+            </div>
           </div>
         )}
 

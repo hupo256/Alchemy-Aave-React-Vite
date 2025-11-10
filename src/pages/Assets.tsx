@@ -15,6 +15,7 @@ import {
   useVariableDebtLinkBalance,
   useVariableDebtDaiBalance,
   useVariableDebtUsdcBalance,
+  useAaveUserAccountData,
 } from '@/lib/queries'
 import { RefreshButton } from '@/components/RefreshButton'
 
@@ -42,6 +43,8 @@ export default function AssetsPage() {
   const { data: debtLinkBalance } = useVariableDebtLinkBalance(scaAddress)
   const { data: debtDaiBalance } = useVariableDebtDaiBalance(scaAddress)
   const { data: debtUsdcBalance } = useVariableDebtUsdcBalance(scaAddress)
+  // Aave 用户账户数据（含健康因子）
+  const { data: userAccountData } = useAaveUserAccountData(scaAddress as `0x${string}` | undefined)
 
   // 刷新所有余额
   const handleRefresh = () => {
@@ -229,7 +232,7 @@ export default function AssetsPage() {
       {/* 钱包资产列表 */}
       <div>
         <h2 className="text-xl font-bold text-gray-800 mb-4">💼 钱包余额</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
           {walletAssets.map((asset) => {
             const balance = asset.balance != null ? parseFloat(formatUnits(asset.balance, asset.decimals)) : 0
             const hasBalance = balance > 0
@@ -300,8 +303,22 @@ export default function AssetsPage() {
           {/* 健康因子 */}
           <div className="bg-blue-50 rounded-lg p-4">
             <p className="text-xs text-blue-600 font-medium mb-1">健康因子</p>
-            <p className="text-2xl font-bold text-blue-700">∞</p>
-            <p className="text-xs text-gray-500 mt-1">安全</p>
+            <p className="text-2xl font-bold text-blue-700">
+              {userAccountData
+                ? userAccountData.totalDebtBase === 0n
+                  ? '∞'
+                  : Number(formatUnits(userAccountData.healthFactor, 18)).toFixed(2)
+                : '加载中...'}
+            </p>
+            <p className="text-xs text-gray-500 mt-1">
+              {userAccountData
+                ? userAccountData.totalDebtBase === 0n
+                  ? '无负债'
+                  : Number(formatUnits(userAccountData.healthFactor, 18)) >= 1
+                  ? '安全'
+                  : '风险'
+                : '——'}
+            </p>
           </div>
         </div>
 
@@ -312,7 +329,7 @@ export default function AssetsPage() {
             const balance = position.balance != null ? parseFloat(formatUnits(position.balance, position.decimals)) : 0
             const value = balance * position.price
 
-            if (balance === 0) return null // 只显示有余额的资产
+            // if (balance === 0) return null // 只显示有余额的资产
 
             return (
               <div key={position.symbol} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
