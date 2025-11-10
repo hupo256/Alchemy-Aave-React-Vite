@@ -36,7 +36,7 @@ export function Layout({ children }: LayoutProps) {
             {/* 导航链接 */}
             <div className="hidden md:flex items-center space-x-1">
               {navItems.map((item) => {
-                const isActive = location.pathname === item.path
+                const isActive = location.pathname.startsWith(item.path)
                 return (
                   <Link
                     key={item.path}
@@ -45,7 +45,6 @@ export function Layout({ children }: LayoutProps) {
                       isActive ? 'bg-blue-100 text-blue-700' : 'text-gray-600 hover:bg-gray-100'
                     }`}
                   >
-                    {/* <span className="mr-2">{item.icon}</span> */}
                     {item.label}
                   </Link>
                 )

@@ -84,8 +84,6 @@ export default function HistoryPage() {
     )
   }
 
-  //   console.log('mockHistory:', filteredHistory)
-
   return (
     <div className="max-w-6xl mx-auto px-4 space-y-6">
       {/* 页面标题 */}

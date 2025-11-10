@@ -1,8 +1,7 @@
 import { useAccount } from 'wagmi'
 import { useState } from 'react'
 import { parseUnits, formatUnits, type Hash } from 'viem'
-import { createAASmartAccount, sendUserOperation, waitForUserOperation } from '@/lib/aa'
-import { createAaveDepositSupertransaction } from '@/lib/aave'
+import { depositWithFallback } from '@/lib/depositWithFallback'
 import { USDC_ADDRESS, DAI_ADDRESS, LINK_ADDRESS } from '@/config/constants'
 import { useAaAddress, useUsdcBalance, useDaiBalance, useLinkBalance, useEthBalance } from '@/lib/queries'
 import { RefreshButton } from '@/components/RefreshButton'
@@ -22,7 +21,7 @@ export function SimpleAaveDeposit() {
   const [txHash, setTxHash] = useState<Hash | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [statusLog, setStatusLog] = useState<string[]>([])
-  const [selectedToken, setSelectedToken] = useState<'USDC' | 'DAI' | 'LINK'>('LINK') // 默认 LINK
+  const [selectedToken, setSelectedToken] = useState<'USDC' | 'DAI' | 'LINK'>('USDC') // 默认 USDC
 
   const { data: scaAddress } = useAaAddress(isConnected && eoaAddress ? (eoaAddress as `0x${string}`) : undefined)
   const { data: aaUsdc, refetch: refetchUsdc } = useUsdcBalance(scaAddress)
@@ -51,7 +50,7 @@ export function SimpleAaveDeposit() {
     setStatusLog([])
   }
 
-  // 主充值逻辑
+  // 主充值逻辑（带自动回退）
   async function handleDeposit() {
     if (!eoaAddress || !amount || !scaAddress) return
 
@@ -63,18 +62,7 @@ export function SimpleAaveDeposit() {
     try {
       addLog('开始充值流程...')
 
-      // Step 1: 创建智能账户 (使用 Paymaster)
-      addLog('创建智能账户...')
-      const smartAccount = await createAASmartAccount(eoaAddress)
-      const smartAccountAddress = smartAccount.account?.address
-
-      if (!smartAccountAddress) {
-        throw new Error('无法获取智能账户地址')
-      }
-
-      addLog(`智能账户地址: ${smartAccountAddress}`)
-
-      // Step 2: 检查代币余额
+      // 检查代币余额
       const amountWei = parseUnits(amount, currentTokenDecimals)
       const tokenBalance = currentTokenBalance ?? 0n
 
@@ -87,39 +75,44 @@ export function SimpleAaveDeposit() {
         )
       }
 
-      addLog(`准备充值 ${amount} ${selectedToken}`)
+      // 使用带回退功能的充值函数
+      const result = await depositWithFallback({
+        eoaAddress: eoaAddress as `0x${string}`,
+        smartAccountAddress: scaAddress as `0x${string}`,
+        tokenAddress: currentTokenAddress as `0x${string}`,
+        tokenSymbol: selectedToken,
+        amount,
+        decimals: currentTokenDecimals,
+        ethBalance: aaEth ?? 0n,
+        onLog: addLog,
+      })
 
-      // Step 3: 创建 Aave 充值交易
-      const calls = createAaveDepositSupertransaction(currentTokenAddress as `0x${string}`, amountWei, smartAccountAddress as `0x${string}`)
+      if (result.success && result.txHash) {
+        setTxHash(result.txHash)
+        setAmount('')
 
-      // Step 4: 授权代币
-      addLog(`授权 ${selectedToken}...`)
-      const approveCall = calls[0]
-      const approveHash = await sendUserOperation(smartAccount, [{ to: approveCall.to, data: approveCall.data }])
-      await waitForUserOperation(smartAccount, approveHash)
-      addLog(`${selectedToken} 授权完成`)
+        if (result.usedFallback) {
+          addLog(`✅ 已自动切换到 ${result.finalToken}！充值 ${result.finalAmount} ${result.finalToken} 成功`)
+          addLog(`交易哈希: ${result.txHash}`)
+        } else {
+          console.log(`[AA] : ${JSON.stringify(result, null, 2)}`)
+          addLog(`✅ 充值成功！交易哈希: ${result.txHash}`)
+        }
 
-      // Step 5: 存入 Aave
-      addLog('存入 Aave...')
-      const depositCall = calls[1]
-      const depositHash = await sendUserOperation(smartAccount, [{ to: depositCall.to, data: depositCall.data }])
-      const finalTxHash = await waitForUserOperation(smartAccount, depositHash)
-
-      setTxHash(finalTxHash)
-      setAmount('')
-      addLog(`充值成功！交易哈希: ${finalTxHash}`)
-
-      // 刷新余额
-      toRefreshBalance()
+        // 刷新余额
+        toRefreshBalance()
+      } else {
+        throw new Error(result.error || '充值失败')
+      }
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : String(err)
 
       // 友好化错误信息
       let friendlyError = errorMessage
       if (errorMessage.includes('Details: 51') || errorMessage.includes('SUPPLY_CAP_EXCEEDED')) {
-        friendlyError = `充值失败：${selectedToken} 的 Supply Cap（供给上限）已满，请尝试切换到另一个代币。建议尝试 LINK。`
+        friendlyError = `充值失败：${selectedToken} 的 Supply Cap（供给上限）已满。系统已尝试自动切换到 WETH，但失败了。`
       } else if (errorMessage.includes('"message":"51"')) {
-        friendlyError = `充值失败：Paymaster 检测到 ${selectedToken} Supply Cap 已满，请尝试切换到另一个代币。建议尝试 LINK。`
+        friendlyError = `充值失败：Paymaster 检测到 ${selectedToken} Supply Cap 已满。系统已尝试自动切换到 WETH，但失败了。`
       } else if (errorMessage.includes('execution reverted')) {
         friendlyError = '交易执行失败：可能是余额不足或合约限制。'
       } else if (errorMessage.includes('User rejected')) {
