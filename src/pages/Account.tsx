@@ -10,6 +10,7 @@ import {
   useAaveDaiBalance,
   useAaveLinkBalance,
   useATokenBalance,
+  useAaveUserAccountData,
 } from '@/lib/queries'
 import { formatUnits } from 'viem'
 import { getBalance } from '@/lib/balance'
@@ -38,6 +39,9 @@ export function Account() {
   const { data: aUsdcBalance } = useATokenBalance(scaAddress)
   const { data: aLinkBalance } = useAaveLinkBalance(scaAddress)
 
+  // Aave 用户账户数据
+  const { data: userAccountData } = useAaveUserAccountData(scaAddress)
+
   // 加载 WETH 余额
   useEffect(() => {
     if (eoaAddress) {
@@ -59,6 +63,19 @@ export function Account() {
     if (balance == null) return '0.000000'
     return parseFloat(formatUnits(balance, decimals)).toFixed(6)
   }
+
+  // 健康因子计算
+  const healthFactor = userAccountData?.healthFactor ? parseFloat(formatUnits(userAccountData.healthFactor, 18)) : null
+
+  const getHealthFactorStatus = (hf: number | null) => {
+    if (hf === null || hf === Infinity) return { color: 'text-gray-400', bgColor: 'bg-gray-700', label: '无债务', icon: '⚪' }
+    if (hf < 1.1) return { color: 'text-red-400', bgColor: 'bg-red-900/50', label: '危险', icon: '🔴' }
+    if (hf < 1.5) return { color: 'text-orange-400', bgColor: 'bg-orange-900/50', label: '警告', icon: '🟠' }
+    if (hf < 2) return { color: 'text-yellow-400', bgColor: 'bg-yellow-900/50', label: '一般', icon: '🟡' }
+    return { color: 'text-green-400', bgColor: 'bg-green-900/50', label: '健康', icon: '🟢' }
+  }
+
+  const healthFactorStatus = getHealthFactorStatus(healthFactor)
 
   return (
     <div className="space-y-6">
@@ -207,6 +224,94 @@ export function Account() {
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Aave 健康因子详情 */}
+      {isConnected && userAccountData && (
+        <div
+          className={`${healthFactorStatus.bgColor} border-2 ${healthFactorStatus.color.replace(
+            'text-',
+            'border-'
+          )} rounded-xl p-6 shadow-lg`}
+        >
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <span className="text-3xl">{healthFactorStatus.icon}</span>
+              <div>
+                <div className="text-sm font-semibold text-gray-300">Aave 健康因子</div>
+                <div className={`text-3xl font-bold ${healthFactorStatus.color}`}>
+                  {healthFactor === null || healthFactor === Infinity ? '∞' : healthFactor.toFixed(2)}
+                </div>
+              </div>
+            </div>
+            <div className="text-right">
+              <div
+                className={`px-4 py-2 rounded-full text-sm font-semibold ${healthFactorStatus.bgColor} ${
+                  healthFactorStatus.color
+                } border ${healthFactorStatus.color.replace('text-', 'border-')}`}
+              >
+                {healthFactorStatus.label}
+              </div>
+              <div className="text-xs text-gray-400 mt-2">
+                {healthFactor && healthFactor < 2 && healthFactor !== Infinity
+                  ? '⚠️ 建议增加抵押品或偿还部分债务'
+                  : healthFactor !== null && healthFactor !== Infinity
+                  ? '✅ 借贷状态健康'
+                  : '💡 暂无债务'}
+              </div>
+            </div>
+          </div>
+
+          {/* 详细数据 */}
+          <div className="mt-4 pt-4 border-t border-gray-600 grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
+              <div className="text-xs text-gray-400 mb-1">总抵押品 (USD)</div>
+              <div className="text-xl font-bold text-white">
+                ${userAccountData.totalCollateralBase ? parseFloat(formatUnits(userAccountData.totalCollateralBase, 8)).toFixed(2) : '0.00'}
+              </div>
+            </div>
+
+            <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
+              <div className="text-xs text-gray-400 mb-1">总债务 (USD)</div>
+              <div className="text-xl font-bold text-white">
+                ${userAccountData.totalDebtBase ? parseFloat(formatUnits(userAccountData.totalDebtBase, 8)).toFixed(2) : '0.00'}
+              </div>
+            </div>
+
+            <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
+              <div className="text-xs text-gray-400 mb-1">可借额度 (USD)</div>
+              <div className="text-xl font-bold text-white">
+                $
+                {userAccountData.availableBorrowsBase
+                  ? parseFloat(formatUnits(userAccountData.availableBorrowsBase, 8)).toFixed(2)
+                  : '0.00'}
+              </div>
+            </div>
+
+            <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
+              <div className="text-xs text-gray-400 mb-1">清算阈值</div>
+              <div className="text-xl font-bold text-white">
+                {userAccountData.currentLiquidationThreshold ? (Number(userAccountData.currentLiquidationThreshold) / 100).toFixed(0) : '0'}
+                %
+              </div>
+            </div>
+          </div>
+
+          {/* 风险提示 */}
+          {healthFactor !== null && healthFactor < 1.5 && healthFactor !== Infinity && (
+            <div className="mt-4 p-4 bg-red-900/30 border border-red-700 rounded-lg">
+              <div className="flex items-start gap-3">
+                <span className="text-xl">⚠️</span>
+                <div>
+                  <div className="font-semibold text-red-300 mb-1">清算风险警告</div>
+                  <div className="text-sm text-red-200">
+                    您的健康因子较低。当健康因子低于 1.0 时，您的抵押品可能会被清算。建议立即采取措施提高健康因子。
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

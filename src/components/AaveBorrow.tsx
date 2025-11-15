@@ -1,7 +1,7 @@
 import { useAccount } from 'wagmi'
 import { useState, useEffect } from 'react'
 import { parseUnits, formatUnits, type Hash } from 'viem'
-import { createAASmartAccount, sendUserOperation, waitForUserOperation } from '@/lib/aa'
+import { createAASmartAccount, createAASmartAccountUnsponsored, sendUserOperation, waitForUserOperation } from '@/lib/aa'
 import { USDC_ADDRESS, DAI_ADDRESS, LINK_ADDRESS, WETH_ADDRESS, AAVE_V3_POOL_ADDRESS } from '@/config/constants'
 import { useAaAddress, useUsdcBalance, useDaiBalance, useLinkBalance, useEthBalance, useAaveUserAccountData } from '@/lib/queries'
 import { AAVE_POOL_ABI } from '@/contracts/abis'
@@ -96,8 +96,9 @@ export function AaveBorrow() {
 
       // Step 1: 创建智能账户 (使用 Paymaster)
       addLog('创建智能账户...')
-      const smartAccount = await createAASmartAccount(eoaAddress)
+      let smartAccount = await createAASmartAccount(eoaAddress)
       const smartAccountAddress = smartAccount.account?.address
+      let usedPaymaster = true
 
       if (!smartAccountAddress) {
         throw new Error('无法获取智能账户地址')
@@ -115,23 +116,48 @@ export function AaveBorrow() {
       const borrowData = encodeFunctionData({
         abi: AAVE_POOL_ABI,
         functionName: 'borrow',
-        args: [currentTokenAddress as `0x${string}`, amountWei, 2, 0, smartAccountAddress as `0x${string}`],
+        args: [currentTokenAddress as `0x${string}`, amountWei, BigInt(2), 0, smartAccountAddress as `0x${string}`],
       })
 
-      // Step 4: 执行借贷
-      addLog('从 Aave 借贷...')
-      const borrowHash = await sendUserOperation(smartAccount, [
+      const calls = [
         {
           to: AAVE_V3_POOL_ADDRESS as `0x${string}`,
           data: borrowData,
         },
-      ])
+      ]
 
-      const finalTxHash = await waitForUserOperation(smartAccount, borrowHash)
+      // Step 4: 尝试使用 Paymaster 执行借贷
+      let finalTxHash: Hash
+      try {
+        addLog('从 Aave 借贷（使用 Paymaster 赞助 Gas）...')
+        const borrowHash = await sendUserOperation(smartAccount, calls)
+        finalTxHash = await waitForUserOperation(smartAccount, borrowHash)
+      } catch (paymasterError) {
+        const errorMsg = paymasterError instanceof Error ? paymasterError.message : String(paymasterError)
+
+        // 检查是否是 Paymaster 配额超限错误
+        if (errorMsg.includes('Policy') && errorMsg.includes('exceeded')) {
+          addLog('⚠️ Paymaster 配额已用完，切换到用户自付 Gas 模式...')
+
+          // 重新创建不使用 Paymaster 的智能账户
+          smartAccount = await createAASmartAccountUnsponsored(eoaAddress)
+          usedPaymaster = false
+
+          addLog('从 Aave 借贷（用户自付 Gas）...')
+          const borrowHash = await sendUserOperation(smartAccount, calls)
+          finalTxHash = await waitForUserOperation(smartAccount, borrowHash)
+        } else {
+          // 其他错误直接抛出
+          throw paymasterError
+        }
+      }
 
       setTxHash(finalTxHash)
       setAmount('')
-      addLog(`借贷成功！交易哈希: ${finalTxHash}`)
+      addLog(`✅ 借贷成功！交易哈希: ${finalTxHash}`)
+      if (!usedPaymaster) {
+        addLog('💡 本次交易使用了您账户的 ETH 支付 Gas 费用')
+      }
 
       // 刷新余额
       toRefreshBalance()
@@ -179,52 +205,21 @@ export function AaveBorrow() {
 
         {isConnected && (
           <div className="space-y-5">
-            {/* 健康因子显示 */}
+            {/* 健康因子简要显示 */}
             {userAccountData && (
-              <div
-                className={`${healthFactorStatus.bgColor} border-2 ${healthFactorStatus.color.replace('text-', 'border-')} rounded-xl p-4`}
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl">{healthFactorStatus.icon}</span>
-                    <div>
-                      <div className="text-sm font-semibold text-gray-700">健康因子</div>
-                      <div className={`text-2xl font-bold ${healthFactorStatus.color}`}>
-                        {healthFactor === null || healthFactor === Infinity ? '∞' : healthFactor.toFixed(2)}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div
-                      className={`px-3 py-1 rounded-full text-sm font-semibold ${healthFactorStatus.bgColor} ${healthFactorStatus.color}`}
-                    >
-                      {healthFactorStatus.label}
-                    </div>
-                    <div className="text-xs text-gray-600 mt-2">
-                      {healthFactor && healthFactor < 2 && healthFactor !== Infinity ? '建议增加抵押品或偿还部分债务' : '状态良好'}
+              <div className="flex items-center justify-between bg-gray-50 rounded-lg p-4 border border-gray-200">
+                <div className="flex items-center gap-3">
+                  <span className="text-xl">{healthFactorStatus.icon}</span>
+                  <div>
+                    <div className="text-xs text-gray-600">健康因子</div>
+                    <div className={`text-lg font-bold ${healthFactorStatus.color}`}>
+                      {healthFactor === null || healthFactor === Infinity ? '∞' : healthFactor.toFixed(2)}
                     </div>
                   </div>
                 </div>
-                <div className="mt-3 pt-3 border-t border-gray-300 grid grid-cols-3 gap-3 text-xs">
-                  <div>
-                    <div className="text-gray-600">总抵押品</div>
-                    <div className="font-semibold text-gray-800">
-                      $
-                      {userAccountData.totalCollateralBase
-                        ? parseFloat(formatUnits(userAccountData.totalCollateralBase, 8)).toFixed(2)
-                        : '0.00'}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-gray-600">总债务</div>
-                    <div className="font-semibold text-gray-800">
-                      ${userAccountData.totalDebtBase ? parseFloat(formatUnits(userAccountData.totalDebtBase, 8)).toFixed(2) : '0.00'}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-gray-600">可借额度</div>
-                    <div className="font-semibold text-gray-800">${availableBorrowInUsd.toFixed(2)}</div>
-                  </div>
+                <div className="text-right">
+                  <div className="text-xs text-gray-600">可借额度</div>
+                  <div className="text-lg font-semibold text-gray-800">${availableBorrowInUsd.toFixed(2)}</div>
                 </div>
               </div>
             )}
