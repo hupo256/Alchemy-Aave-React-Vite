@@ -31,7 +31,7 @@ export function AaveBorrow() {
   const { data: aaDai, refetch: refetchDai } = useDaiBalance(scaAddress)
   const { data: aaLink, refetch: refetchLink } = useLinkBalance(scaAddress)
   const { data: aaEth, refetch: refetchEth } = useEthBalance(scaAddress)
-  const { data: userAccountData } = useAaveUserAccountData(scaAddress)
+  const { data: userAccountData, refetch: refetchUserAccountData } = useAaveUserAccountData(scaAddress)
 
   // 加载 WETH 余额
   useEffect(() => {
@@ -68,7 +68,12 @@ export function AaveBorrow() {
 
   // 手动刷新余额
   const toRefreshBalance = async () => {
-    await Promise.all([refetchUsdc(), refetchDai(), refetchLink(), refetchEth()])
+    await Promise.all([refetchUsdc(), refetchDai(), refetchLink(), refetchEth(), refetchUserAccountData()])
+    // 重新加载 WETH 余额
+    if (scaAddress) {
+      const wethBalance = await getBalance(scaAddress as `0x${string}`, WETH_ADDRESS as `0x${string}`)
+      setAaWeth(wethBalance)
+    }
   }
 
   // 添加日志

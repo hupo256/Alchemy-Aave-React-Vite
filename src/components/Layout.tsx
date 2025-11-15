@@ -1,5 +1,4 @@
 import { Link, useLocation } from 'react-router-dom'
-import { WalletConnect } from '@/components/WalletConnect'
 
 interface LayoutProps {
   children: React.ReactNode
@@ -17,11 +16,11 @@ export function Layout({ children }: LayoutProps) {
   ]
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex flex-col">
       {/* 顶部导航栏 */}
       <nav className="bg-white shadow-md">
         <div className="container mx-auto px-4">
-          <div className="flex items-center h-16 gap-4 max-w-6xl px-4">
+          <div className="flex items-center h-16 gap-4 mx-auto max-w-6xl px-4">
             {/* Logo */}
             <Link to="/home" className="flex items-center space-x-2">
               {/* <div className="text-2xl">💸</div> */}
@@ -74,7 +73,7 @@ export function Layout({ children }: LayoutProps) {
       </nav>
 
       {/* 主内容区域 */}
-      <main className="container mx-auto px-4 py-8">
+      <main className="container mx-auto px-4 py-8 flex-1">
         <div className="max-w-6xl mx-auto">{children}</div>
       </main>
 

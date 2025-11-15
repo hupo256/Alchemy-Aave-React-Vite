@@ -5,7 +5,6 @@ import {
   useUsdcBalance,
   useEthBalance,
   useDaiBalance,
-  useLinkBalance,
   useAaveWethBalance,
   useAaveDaiBalance,
   useAaveLinkBalance,
@@ -22,25 +21,25 @@ export function Account() {
   const { data: scaAddress } = useAaAddress(isConnected && eoaAddress ? (eoaAddress as `0x${string}`) : undefined)
 
   // EOA 余额
-  const { data: eoaEthBalance } = useEthBalance(eoaAddress as `0x${string}` | undefined)
-  const { data: eoaDaiBalance } = useDaiBalance(eoaAddress as `0x${string}` | undefined)
-  const { data: eoaUsdcBalance } = useUsdcBalance(eoaAddress as `0x${string}` | undefined)
+  const { data: eoaEthBalance, refetch: refetchEoaEth } = useEthBalance(eoaAddress as `0x${string}` | undefined)
+  const { data: eoaDaiBalance, refetch: refetchEoaDai } = useDaiBalance(eoaAddress as `0x${string}` | undefined)
+  const { data: eoaUsdcBalance, refetch: refetchEoaUsdc } = useUsdcBalance(eoaAddress as `0x${string}` | undefined)
   const [eoaWethBalance, setEoaWethBalance] = useState<bigint | null>(null)
 
   // AA 余额
-  const { data: aaEthBalance } = useEthBalance(scaAddress)
-  const { data: aaDaiBalance } = useDaiBalance(scaAddress)
-  const { data: aaUsdcBalance } = useUsdcBalance(scaAddress)
+  const { data: aaEthBalance, refetch: refetchAaEth } = useEthBalance(scaAddress)
+  const { data: aaDaiBalance, refetch: refetchAaDai } = useDaiBalance(scaAddress)
+  const { data: aaUsdcBalance, refetch: refetchAaUsdc } = useUsdcBalance(scaAddress)
   const [aaWethBalance, setAaWethBalance] = useState<bigint | null>(null)
 
   // Aave aToken 余额
-  const { data: aWethBalance } = useAaveWethBalance(scaAddress)
-  const { data: aDaiBalance } = useAaveDaiBalance(scaAddress)
-  const { data: aUsdcBalance } = useATokenBalance(scaAddress)
-  const { data: aLinkBalance } = useAaveLinkBalance(scaAddress)
+  const { data: aWethBalance, refetch: refetchAWeth } = useAaveWethBalance(scaAddress)
+  const { data: aDaiBalance, refetch: refetchADai } = useAaveDaiBalance(scaAddress)
+  const { data: aUsdcBalance, refetch: refetchAUsdc } = useATokenBalance(scaAddress)
+  const { data: aLinkBalance, refetch: refetchALink } = useAaveLinkBalance(scaAddress)
 
   // Aave 用户账户数据
-  const { data: userAccountData } = useAaveUserAccountData(scaAddress)
+  const { data: userAccountData, refetch: refetchUserAccountData } = useAaveUserAccountData(scaAddress)
 
   // 加载 WETH 余额
   useEffect(() => {
@@ -77,15 +76,46 @@ export function Account() {
 
   const healthFactorStatus = getHealthFactorStatus(healthFactor)
 
+  // 手动刷新所有余额
+  const handleRefreshAll = async () => {
+    await Promise.all([
+      // EOA 余额
+      refetchEoaEth(),
+      refetchEoaDai(),
+      refetchEoaUsdc(),
+      // AA 余额
+      refetchAaEth(),
+      refetchAaDai(),
+      refetchAaUsdc(),
+      // Aave aToken 余额
+      refetchAWeth(),
+      refetchADai(),
+      refetchAUsdc(),
+      refetchALink(),
+      // 用户账户数据
+      refetchUserAccountData(),
+    ])
+
+    // 重新加载 WETH 余额
+    if (eoaAddress) {
+      const wethBalance = await getBalance(eoaAddress as `0x${string}`, WETH_ADDRESS as `0x${string}`)
+      setEoaWethBalance(wethBalance)
+    }
+    if (scaAddress) {
+      const wethBalance = await getBalance(scaAddress as `0x${string}`, WETH_ADDRESS as `0x${string}`)
+      setAaWethBalance(wethBalance)
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold text-white">账户概览</h1>
         <button
-          onClick={() => window.location.reload()}
+          onClick={handleRefreshAll}
           className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg text-sm transition-colors"
         >
-          手动刷新
+          🔄 刷新数据
         </button>
       </div>
 

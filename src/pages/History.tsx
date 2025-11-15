@@ -1,7 +1,7 @@
 import { useAccount } from 'wagmi'
 import { useEffect, useState } from 'react'
 import { useAaAddress } from '@/lib/queries'
-import { fetchAaveHistory, useAaveHistory, type ParsedEvent } from '@/lib/history'
+import { fetchAaveHistory, type ParsedEvent } from '@/lib/history'
 
 /**
  * History Page - 操作历史（简约表格样式）
@@ -11,18 +11,30 @@ export default function HistoryPage() {
   const { data: scaAddress } = useAaAddress(isConnected && eoaAddress ? (eoaAddress as `0x${string}`) : undefined)
   const [filterType, setFilterType] = useState<'all' | 'deposit' | 'borrow' | 'withdraw' | 'repay'>('all')
   const [dataList, setDataList] = useState<ParsedEvent[]>([])
-  // const { data: history, refetch: refetchHistory } = useAaveHistory(scaAddress)
+  const [isLoading, setIsLoading] = useState(false)
+  const [lastFetchTime, setLastFetchTime] = useState<Date | null>(null)
 
+  // 手动刷新函数
+  const handleRefresh = async () => {
+    if (!scaAddress || isLoading) return
+
+    setIsLoading(true)
+    try {
+      const events = await fetchAaveHistory(scaAddress as `0x${string}`)
+      setDataList(events)
+      setLastFetchTime(new Date())
+    } catch (error) {
+      console.error('Error fetching Aave history:', error)
+    } finally {
+      setIsLoading(false)
+    }
+  }
+
+  // 仅在首次加载时自动获取一次
   useEffect(() => {
-    if (!scaAddress) return
-    fetchAaveHistory(scaAddress as `0x${string}`)
-      .then((events) => {
-        // console.log('Fetched Aave History Events:', events)
-        setDataList(events)
-      })
-      .catch((error) => {
-        console.error('Error fetching Aave history:', error)
-      })
+    if (!scaAddress || dataList.length > 0) return
+    handleRefresh()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scaAddress])
 
   const filteredHistory = filterType === 'all' ? dataList : dataList.filter((item) => item.type === filterType)
@@ -60,26 +72,37 @@ export default function HistoryPage() {
   return (
     <div className="max-w-6xl mx-auto px-4 space-y-6">
       {/* 页面标题 */}
-      <div>
-        <h1 className="text-3xl font-bold text-gray-800">操作历史</h1>
-        <p className="text-gray-500 mt-1">查看所有充值、借贷等操作记录</p>
-      </div>
-
-      {/* 账户信息 */}
-      <div className="bg-white rounded-lg border border-gray-200 p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm text-gray-600 mb-1">智能账户地址</p>
-            <p className="font-mono text-sm text-gray-800">{scaAddress || '加载中...'}</p>
-          </div>
-          <div className="text-right">
-            <span className="px-3 py-1 bg-green-100 text-green-700 text-sm font-medium rounded">Sepolia</span>
-          </div>
+      <div className="flex items-center justify-between min-h-20">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-800">操作历史</h1>
+          <p className="text-gray-500 mt-1">查看所有充值、借贷等操作记录</p>
+          {lastFetchTime && <p className="text-xs text-gray-400 mt-1">最后更新: {lastFetchTime.toLocaleTimeString()}</p>}
         </div>
+        <button
+          onClick={handleRefresh}
+          disabled={isLoading}
+          className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white rounded-lg text-sm transition-colors flex items-center gap-2"
+        >
+          {isLoading ? (
+            <>
+              <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                <path
+                  className="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
+                />
+              </svg>
+              加载中...
+            </>
+          ) : (
+            <>🔄 刷新数据</>
+          )}
+        </button>
       </div>
 
       {/* 筛选器 */}
-      <div className="bg-white rounded-lg border border-gray-200 p-4">
+      <div className="bg-white flex justify-between rounded-lg border border-gray-200 p-4">
         <div className="flex items-center gap-3 flex-wrap">
           <span className="text-sm font-medium text-gray-700">筛选类型：</span>
           {[
@@ -99,6 +122,11 @@ export default function HistoryPage() {
               {filter.label}
             </button>
           ))}
+        </div>
+
+        <div className="text-xs flex flex-col items-end gap-1">
+          <span className="px-2 py-1 bg-green-100 text-green-700 font-medium rounded">Sepolia</span>
+          <p className="font-mono text-gray-400">{scaAddress || '加载中...'}</p>
         </div>
       </div>
 

@@ -44,10 +44,10 @@ export function AaveRepay() {
   const { data: aaLink, refetch: refetchLink } = useLinkBalance(scaAddress)
 
   // 债务余额
-  const { data: debtUsdc } = useVariableDebtUsdcBalance(scaAddress)
-  const { data: debtDai } = useVariableDebtDaiBalance(scaAddress)
-  const { data: debtLink } = useVariableDebtLinkBalance(scaAddress)
-  const { data: debtWeth } = useVariableDebtEthBalance(scaAddress)
+  const { data: debtUsdc, refetch: refetchDebtUsdc } = useVariableDebtUsdcBalance(scaAddress)
+  const { data: debtDai, refetch: refetchDebtDai } = useVariableDebtDaiBalance(scaAddress)
+  const { data: debtLink, refetch: refetchDebtLink } = useVariableDebtLinkBalance(scaAddress)
+  const { data: debtWeth, refetch: refetchDebtWeth } = useVariableDebtEthBalance(scaAddress)
 
   // 加载 WETH 余额
   useEffect(() => {
@@ -69,7 +69,20 @@ export function AaveRepay() {
 
   // 手动刷新余额
   const toRefreshBalance = async () => {
-    await Promise.all([refetchUsdc(), refetchDai(), refetchLink()])
+    await Promise.all([
+      refetchUsdc(),
+      refetchDai(),
+      refetchLink(),
+      refetchDebtUsdc(),
+      refetchDebtDai(),
+      refetchDebtLink(),
+      refetchDebtWeth(),
+    ])
+    // 重新加载 WETH 余额
+    if (scaAddress) {
+      const wethBalance = await getBalance(scaAddress as `0x${string}`, WETH_ADDRESS as `0x${string}`)
+      setAaWeth(wethBalance)
+    }
   }
 
   // 添加日志

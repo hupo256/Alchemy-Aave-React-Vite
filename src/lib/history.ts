@@ -109,10 +109,10 @@ async function parseAaveLog(log: Log): Promise<ParsedEvent | null> {
 
 export async function fetchAaveHistory(accountAddress: `0x${string}`): Promise<ParsedEvent[]> {
   try {
-    const MAX_BLOCK_SPAN = 900n
-    const MAX_CHUNKS = 15 // 最多扫描 15 个窗口 ≈ 13.5k 区块
-    const TARGET_EVENT_COUNT = 200 // 足够覆盖近期操作
-    const MAX_EMPTY_CHUNKS = 5 // 连续空窗口上限
+    const MAX_BLOCK_SPAN = 1000n
+    const MAX_CHUNKS = 8 // 减少扫描窗口，降低请求频率
+    const TARGET_EVENT_COUNT = 100 // 减少目标事件数
+    const MAX_EMPTY_CHUNKS = 3 // 减少空窗口容忍度
 
     const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
     const latest = await publicClient.getBlockNumber()
@@ -175,10 +175,10 @@ export async function fetchAaveHistory(accountAddress: `0x${string}`): Promise<P
                 })
                 break
               }
-              await sleep(150 * attempts)
+              await sleep(300 * attempts)
             }
           }
-          await sleep(80)
+          await sleep(300) // 增加延迟，避免 429 错误
         }
       }
 
@@ -210,7 +210,8 @@ export function useAaveHistory(accountAddress?: `0x${string}`) {
     queryKey: ['aave-history', accountAddress],
     queryFn: () => (accountAddress ? fetchAaveHistory(accountAddress) : Promise.resolve([])),
     enabled: !!accountAddress,
-    // staleTime: 30_000,
-    // refetchInterval: 60_000,
+    staleTime: 5 * 60 * 1000, // 5 分钟缓存
+    refetchOnWindowFocus: false, // 禁用窗口聚焦时自动刷新
+    refetchOnMount: false, // 禁用组件挂载时自动刷新
   })
 }

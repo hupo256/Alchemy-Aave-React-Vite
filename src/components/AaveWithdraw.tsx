@@ -11,11 +11,11 @@ export function AaveWithdraw() {
   const { address: eoaAddress, isConnected } = useAccount()
   const { data: scaAddress } = useAaAddress(isConnected && eoaAddress ? (eoaAddress as `0x${string}`) : undefined)
 
-  // aToken 余额（用于“可提余额”和校验）
-  const { data: aLinkBalance } = useAaveLinkBalance(scaAddress)
-  const { data: aDaiBalance } = useAaveDaiBalance(scaAddress)
-  const { data: aWethBalance } = useAaveWethBalance(scaAddress)
-  const { data: aUsdcBalance } = useATokenBalance(scaAddress)
+  // aToken 余额（用于"可提余额"和校验）
+  const { data: aLinkBalance, refetch: refetchALink } = useAaveLinkBalance(scaAddress)
+  const { data: aDaiBalance, refetch: refetchADai } = useAaveDaiBalance(scaAddress)
+  const { data: aWethBalance, refetch: refetchAWeth } = useAaveWethBalance(scaAddress)
+  const { data: aUsdcBalance, refetch: refetchAUsdc } = useATokenBalance(scaAddress)
 
   // 表单状态
   const [withdrawing, setWithdrawing] = useState(false)
@@ -31,6 +31,12 @@ export function AaveWithdraw() {
   }
 
   const clearLogs = () => setLogs([])
+
+  // 手动刷新余额
+  const toRefreshBalance = async () => {
+    await Promise.all([refetchAUsdc(), refetchADai(), refetchALink(), refetchAWeth()])
+  }
+
   // 数据驱动的资产配置
   const assetMeta = useMemo(
     () => [
@@ -108,6 +114,9 @@ export function AaveWithdraw() {
       setWithdrawAmount('')
       console.log('✨ 提现完成!')
       addLog('✨ 提现完成!', 'success')
+
+      // 刷新余额
+      await toRefreshBalance()
     } catch (e) {
       console.error('❌ 提现失败:', e)
       const errorMsg = e instanceof Error ? e.message : String(e)
