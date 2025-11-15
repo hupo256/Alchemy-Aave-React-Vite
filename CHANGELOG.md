@@ -1,24 +1,46 @@
 # 更新日志
 
-本文件记录此项目的所有重要更改。
+## [2.0.0] - 2025-01-15
 
-## [1.0.0] - 2025-11-03
+### 重大更新
 
-### 新增
+- 🎨 全站统一暗黑模式设计
+- 🔄 所有图标替换为矢量 SVG
+- 📦 提取共享配置和组件
+- 🧹 清理未使用的代码和文档
 
-- 首次发布
-- SimpleAccount 与 Alchemy AA SDK 集成
-- Pimlico 打包器支持
-- Aave V3 存款功能
-- 超级交易支持（授权 + 存款）
-- React + TypeScript 前端
-- Wagmi + Viem 集成
-- Sepolia 测试网配置
+### 新增功能
 
-### 功能特性
+- ✨ 添加资产配置模块 (`config/assets.ts`)
+- ✨ 创建图标组件库 (`components/icons/`)
+- ✨ 优化健康因子显示（矢量图标状态）
+- ✨ 统一 EOA/AA 卡片布局
 
-- 连接 EOA 钱包（MetaMask 等）
-- 显示智能账户地址
-- 在单个 UserOperation 中将 USDC 存入 Aave V3
-- 交易状态跟踪
-- 使用 Tailwind CSS 的响应式 UI
+### 改进
+
+- 💅 统一所有页面配色方案
+- ♻️ 重构资产选择器组件
+- 🔧 优化 React Query 缓存策略
+- 📝 更新文档结构
+
+### 删除
+
+- 🗑️ 删除未使用组件：AaveReservesList, AccountInfo, AddTokenButton, StatusBar, UsdcAllowancePanel
+- 🗑️ 删除冗余文档文件
+- 🗑️ 删除示例代码 (example.ts)
+
+### 修复
+
+- 🐛 修复 Paymaster 429 错误
+- 🐛 修复健康因子计算
+- 🐛 修复 ETH/WETH 转换问题
+
+## [1.0.0] - 2024-12-01
+
+### 初始版本
+
+- 🎉 Aave V3 集成（存款、借贷、还款、提现）
+- 🔐 Account Abstraction (Biconomy)
+- ⛽ Paymaster Gas 赞助
+- 📊 交易历史查看
+- 💼 账户管理

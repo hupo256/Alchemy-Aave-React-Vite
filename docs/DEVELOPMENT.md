@@ -1,259 +1,263 @@
-# Development Guide
+# 开发指南
 
-## Setting Up Development Environment
+本文档提供项目的详细开发说明和最佳实践。
 
-### Prerequisites
+## 📋 目录
 
-1. **Node.js** (v18 or higher)
-2. **npm/yarn/pnpm** package manager
-3. **Git** for version control
-4. **MetaMask** or another Web3 wallet
+- [环境设置](#环境设置)
+- [项目架构](#项目架构)
+- [开发工作流](#开发工作流)
+- [代码规范](#代码规范)
+- [组件开发](#组件开发)
+- [常见问题](#常见问题)
 
-### Initial Setup
+## 环境设置
+
+### 必需工具
+
+- Node.js >= 18
+- pnpm >= 8
+- Foundry (可选，用于合约测试)
+
+### 安装
 
 ```bash
-# Clone the repository
-git clone <your-repo-url>
-cd aAccount
+# 安装依赖
+pnpm install
 
-# Install dependencies
-npm install
-
-# Copy environment variables
+# 配置环境变量
 cp .env.example .env
-
-# Edit .env with your API keys
-# VITE_ALCHEMY_API_KEY=...
-# VITE_PIMLICO_API_KEY=...
+# 编辑 .env 文件，填入必需的 API 密钥
 ```
 
-## Development Workflow
+详细配置说明见 [ENV_VARS.md](ENV_VARS.md)
 
-### Running the Development Server
+## 项目架构
+
+### 核心概念
+
+**Account Abstraction (AA)**
+
+- 使用 Biconomy 智能账户
+- 支持 Paymaster 赞助 Gas
+- 批量交易执行
+
+**Aave V3 集成**
+
+- 存款 (Supply)
+- 借贷 (Borrow)
+- 还款 (Repay)
+- 提现 (Withdraw)
+
+### 目录说明
+
+```
+src/
+├── components/       # React 组件
+│   ├── icons/       # 矢量图标
+│   └── Aave*.tsx    # Aave 操作组件
+├── pages/           # 路由页面
+├── config/          # 配置文件
+│   ├── assets.ts    # 资产配置（重要）
+│   └── constants.ts # 合约地址
+├── lib/             # 业务逻辑
+│   ├── aa.ts        # AA 账户
+│   ├── aave.ts      # Aave 交互
+│   └── queries.ts   # React Query hooks
+└── types/           # TypeScript 类型
+```
+
+## 开发工作流
+
+### 1. 启动开发
 
 ```bash
-npm run dev
+pnpm dev  # http://localhost:5173
 ```
 
-This starts Vite dev server at `http://localhost:5173`
-
-### Building for Production
+### 2. 代码检查
 
 ```bash
-npm run build
+pnpm lint        # ESLint
+pnpm type-check  # TypeScript
 ```
 
-Output will be in the `dist/` directory.
-
-### Preview Production Build
+### 3. 构建
 
 ```bash
-npm run preview
+pnpm build    # 生产构建
+pnpm preview  # 预览构建
 ```
 
-### Linting
+## 代码规范
 
-```bash
-npm run lint
-```
+### 组件结构
 
-## Code Style
-
-### TypeScript
-
-- Use strict TypeScript types
-- Avoid `any` types when possible
-- Use interfaces for object shapes
-- Use type aliases for unions
-
-### React
-
-- Use functional components
-- Use hooks for state management
-- Keep components small and focused
-- Extract reusable logic into custom hooks
-
-### Naming Conventions
-
-- **Components**: PascalCase (e.g., `WalletConnect.tsx`)
-- **Files**: camelCase for utils, PascalCase for components
-- **Variables**: camelCase (e.g., `smartAccount`)
-- **Constants**: UPPER_SNAKE_CASE (e.g., `USDC_ADDRESS`)
-- **Types/Interfaces**: PascalCase (e.g., `TransactionCall`)
-
-## Project Architecture
-
-### Component Structure
-
-```tsx
-import { useState } from 'react'
-import type { FC } from 'react'
-
-interface MyComponentProps {
-  // Props definition
+```typescript
+// ✅ 推荐：明确的类型定义
+interface Props {
+  amount: string
+  onSuccess: () => void
 }
 
-export const MyComponent: FC<MyComponentProps> = ({ prop1, prop2 }) => {
-  // Hooks
-  const [state, setState] = useState()
+export function Component({ amount, onSuccess }: Props) {
+  // hooks
+  const { data } = useQuery()
 
-  // Handlers
-  const handleClick = () => {
-    // Logic
-  }
+  // handlers
+  const handleClick = () => {}
 
-  // Render
-  return <div>{/* JSX */}</div>
-}
-```
-
-### State Management
-
-- Use React hooks for local state
-- Use Wagmi hooks for blockchain state
-- Keep state close to where it's used
-
-### Error Handling
-
-```tsx
-try {
-  // Operation
-} catch (err: any) {
-  console.error('Operation failed:', err)
-  setError(err.message || 'Unknown error')
+  // render
+  return <div>...</div>
 }
 ```
 
-## Testing Locally
+### 样式规范
 
-### Testing on Sepolia
+统一使用暗黑模式配色：
 
-1. Get Sepolia ETH from faucet
-2. Get test USDC from Aave faucet
-3. Connect wallet in the app
-4. Fund your smart account
-5. Test deposit functionality
+- 主背景：`#0f1419`
+- 卡片：`#1a1f2e`
+- 边框：`border-gray-800`
+- 文字：`text-gray-100` (主要)，`text-gray-400` (次要)
 
-### Debugging
+### 图标使用
 
-- Use browser DevTools console
-- Check network tab for failed requests
-- Verify transactions on Sepolia Etherscan
-- Check Alchemy/Pimlico dashboard for UserOps
+所有图标必须使用矢量 SVG（`src/components/icons/`）：
 
-## Common Development Tasks
+```typescript
+import { RefreshIcon, DollarIcon } from '@/components/icons'
 
-### Adding a New Contract
+<RefreshIcon className="h-4 w-4" />
+<DollarIcon className="h-6 w-6 text-blue-400" />
+```
 
-1. Add address to `src/config/constants.ts`
-2. Add ABI to `src/contracts/abis.ts`
-3. Create helper functions in `src/lib/`
-4. Create UI component if needed
+## 组件开发
 
-### Adding a New Feature
+### 1. 使用资产配置
 
-1. Plan the feature
-2. Create types if needed
-3. Implement core logic in `src/lib/`
-4. Create UI components
-5. Test thoroughly
-6. Update documentation
+```typescript
+import { ASSET_CONFIG, getAssetConfig } from '@/config/assets'
 
-### Updating Dependencies
+// 获取配置
+const usdc = getAssetConfig('USDC')
+console.log(usdc.decimals) // 6
+console.log(usdc.address) // 0x...
+```
+
+### 2. React Query Hooks
+
+```typescript
+import { useAaAddress, useUsdcBalance } from '@/lib/queries'
+
+const { data: aaAddress } = useAaAddress(eoaAddress)
+const { data: balance, refetch } = useUsdcBalance(aaAddress)
+```
+
+### 3. AA 操作
+
+```typescript
+import { createAASmartAccount, sendUserOperation } from '@/lib/aa'
+
+// 创建智能账户
+const account = await createAASmartAccount(eoaAddress)
+
+// 发送交易
+const txHash = await sendUserOperation(account, [call])
+```
+
+## 常见问题
+
+### Q: Paymaster 429 错误？
+
+**A:** 请求频率限制。解决方案：
+
+- 添加手动刷新按钮
+- 减少自动刷新频率
+- 实现请求节流
+
+### Q: 如何添加新代币？
+
+**A:**
+
+1. 在 `config/constants.ts` 添加地址
+2. 在 `config/assets.ts` 添加配置
+3. 更新相关组件的代币列表
+
+### Q: 健康因子显示错误？
+
+**A:** 检查：
+
+- Aave V3 Pool 地址正确
+- 小数位处理（8 位）
+- 价格数据准确性
+
+## Git 提交规范
 
 ```bash
-# Check for updates
-npm outdated
+feat: 新功能
+fix: Bug 修复
+docs: 文档更新
+style: 代码格式
+refactor: 重构
+perf: 性能优化
+test: 测试
+chore: 构建/工具
 
-# Update a specific package
-npm update package-name
-
-# Update all packages
-npm update
+# 示例
+feat(aave): 添加提现功能
+fix(ui): 修复余额显示
+docs: 更新开发指南
+refactor: 提取共享资产配置
 ```
 
-## Environment Variables
+## 性能优化
 
-Required variables in `.env`:
+### React Query 缓存
 
-```env
-VITE_ALCHEMY_API_KEY=<your-key>
-VITE_PIMLICO_API_KEY=<your-key>
+```typescript
+useQuery({
+  queryKey: ['balance', address],
+  queryFn: () => getBalance(address),
+  staleTime: 30000, // 30秒
+  cacheTime: 300000, // 5分钟
+})
 ```
 
-Optional:
+### 避免重渲染
 
-```env
-VITE_OWNER_PRIVATE_KEY=<for-testing-only>
+```typescript
+import { memo, useMemo, useCallback } from 'react'
+
+// 组件缓存
+export const Card = memo(({ data }: Props) => <div>...</div>)
+
+// 值缓存
+const total = useMemo(() => calculate(data), [data])
+
+// 函数缓存
+const onClick = useCallback(() => handle(), [handle])
 ```
 
-## Git Workflow
+## 部署
 
-### Branch Naming
+### Vercel
 
-- `feature/feature-name` - New features
-- `fix/bug-name` - Bug fixes
-- `docs/update-name` - Documentation updates
-- `refactor/component-name` - Code refactoring
+1. 连接 GitHub 仓库
+2. 配置环境变量
+3. 自动部署
 
-### Commit Messages
-
-```
-feat: Add new feature
-fix: Fix bug in component
-docs: Update README
-refactor: Refactor AA logic
-style: Format code
-test: Add tests
-chore: Update dependencies
-```
-
-## Troubleshooting
-
-### TypeScript Errors
+### 手动部署
 
 ```bash
-# Clear TypeScript cache
-rm -rf node_modules/.cache
-
-# Reinstall dependencies
-rm -rf node_modules package-lock.json
-npm install
+pnpm build
+# 部署 dist/ 目录
 ```
 
-### Vite Build Issues
+## 相关资源
 
-```bash
-# Clear Vite cache
-rm -rf node_modules/.vite
-
-# Rebuild
-npm run build
-```
-
-### Wallet Connection Issues
-
-- Make sure MetaMask is on Sepolia network
-- Clear browser cache
-- Try disconnecting and reconnecting
-- Check console for errors
-
-## Best Practices
-
-1. **Always test on testnet first**
-2. **Never commit private keys**
-3. **Use TypeScript types strictly**
-4. **Keep components small and reusable**
-5. **Handle errors gracefully**
-6. **Add comments for complex logic**
-7. **Update documentation with changes**
-8. **Test before committing**
-
-## Resources
-
-- [Vite Documentation](https://vitejs.dev/)
-- [React Documentation](https://react.dev/)
-- [TypeScript Handbook](https://www.typescriptlang.org/docs/)
-- [Tailwind CSS Docs](https://tailwindcss.com/docs)
-- [Wagmi Documentation](https://wagmi.sh/)
-- [Viem Documentation](https://viem.sh/)
+- [Viem 文档](https://viem.sh/)
+- [Wagmi 文档](https://wagmi.sh/)
+- [Biconomy 文档](https://docs.biconomy.io/)
+- [Aave V3 文档](https://docs.aave.com/)
+- [TailwindCSS 文档](https://tailwindcss.com/)
