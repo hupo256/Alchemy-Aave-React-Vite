@@ -29,7 +29,7 @@ export function RefreshButton({ onRefresh, className = '', size = 'md' }: Refres
     <button
       onClick={handleRefresh}
       disabled={isRefreshing}
-      className={`inline-flex items-center justify-center p-2 rounded-lg transition-all hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+      className={`bg-white/25 inline-flex items-center justify-center p-2 rounded-lg transition-all hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
       title="刷新数据"
       aria-label="刷新"
     >

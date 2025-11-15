@@ -67,11 +67,74 @@ export function Account() {
   const healthFactor = userAccountData?.healthFactor ? parseFloat(formatUnits(userAccountData.healthFactor, 18)) : null
 
   const getHealthFactorStatus = (hf: number | null) => {
-    if (hf === null || hf === Infinity) return { color: 'text-gray-400', bgColor: 'bg-gray-700', label: '无债务', icon: '⚪' }
-    if (hf < 1.1) return { color: 'text-red-400', bgColor: 'bg-red-900/50', label: '危险', icon: '🔴' }
-    if (hf < 1.5) return { color: 'text-orange-400', bgColor: 'bg-orange-900/50', label: '警告', icon: '🟠' }
-    if (hf < 2) return { color: 'text-yellow-400', bgColor: 'bg-yellow-900/50', label: '一般', icon: '🟡' }
-    return { color: 'text-green-400', bgColor: 'bg-green-900/50', label: '健康', icon: '🟢' }
+    if (hf === null || hf === Infinity) {
+      return {
+        color: 'text-gray-400',
+        bgColor: 'bg-gray-700',
+        label: '无债务',
+        icon: (
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        ),
+      }
+    }
+    if (hf < 1.1) {
+      return {
+        color: 'text-red-400',
+        bgColor: 'bg-red-900/50',
+        label: '危险',
+        icon: (
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+            />
+          </svg>
+        ),
+      }
+    }
+    if (hf < 1.5) {
+      return {
+        color: 'text-orange-400',
+        bgColor: 'bg-orange-900/50',
+        label: '警告',
+        icon: (
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        ),
+      }
+    }
+    if (hf < 2) {
+      return {
+        color: 'text-yellow-400',
+        bgColor: 'bg-yellow-900/50',
+        label: '一般',
+        icon: (
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
+          </svg>
+        ),
+      }
+    }
+    return {
+      color: 'text-green-400',
+      bgColor: 'bg-green-900/50',
+      label: '健康',
+      icon: (
+        <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+      ),
+    }
   }
 
   const healthFactorStatus = getHealthFactorStatus(healthFactor)
@@ -113,9 +176,17 @@ export function Account() {
         <h1 className="text-2xl font-bold text-white">账户概览</h1>
         <button
           onClick={handleRefreshAll}
-          className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg text-sm transition-colors"
+          className="px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded-lg text-sm transition-colors flex items-center gap-2"
         >
-          🔄 刷新数据
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+            />
+          </svg>
+          刷新数据
         </button>
       </div>
 
@@ -132,7 +203,22 @@ export function Account() {
           {/* EOA 账户卡片 */}
           <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-xl shadow-lg p-6 border border-gray-700">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 bg-red-500 rounded-lg flex items-center justify-center text-2xl">🧱</div>
+              <div className="w-12 h-12 bg-red-500 rounded-lg flex items-center justify-center">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-7 w-7 text-white"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                  />
+                </svg>
+              </div>
               <div className="flex-1">
                 <h2 className="text-lg font-bold text-white">EOA 地址</h2>
                 <div className="flex items-center gap-2 mt-1">
@@ -185,7 +271,22 @@ export function Account() {
           {/* AA 账户卡片 */}
           <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-xl shadow-lg p-6 border border-gray-700">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-12 h-12 bg-yellow-500 rounded-lg flex items-center justify-center text-2xl">🧙</div>
+              <div className="w-12 h-12 bg-yellow-500 rounded-lg flex items-center justify-center">
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-7 w-7 text-white"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                  />
+                </svg>
+              </div>
               <div className="flex-1">
                 <h2 className="text-lg font-bold text-white">AA 地址</h2>
                 <div className="flex items-center gap-2 mt-1">
@@ -267,7 +368,7 @@ export function Account() {
         >
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
-              <span className="text-3xl">{healthFactorStatus.icon}</span>
+              <div className="flex-shrink-0">{healthFactorStatus.icon}</div>
               <div>
                 <div className="text-sm font-semibold text-gray-300">Aave 健康因子</div>
                 <div className={`text-3xl font-bold ${healthFactorStatus.color}`}>
@@ -283,12 +384,44 @@ export function Account() {
               >
                 {healthFactorStatus.label}
               </div>
-              <div className="text-xs text-gray-400 mt-2">
-                {healthFactor && healthFactor < 2 && healthFactor !== Infinity
-                  ? '⚠️ 建议增加抵押品或偿还部分债务'
-                  : healthFactor !== null && healthFactor !== Infinity
-                  ? '✅ 借贷状态健康'
-                  : '💡 暂无债务'}
+              <div className="text-xs text-gray-400 mt-2 flex items-center gap-1">
+                {healthFactor && healthFactor < 2 && healthFactor !== Infinity ? (
+                  <>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                      />
+                    </svg>
+                    <span>建议增加抵押品或偿还部分债务</span>
+                  </>
+                ) : healthFactor !== null && healthFactor !== Infinity ? (
+                  <>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+                      />
+                    </svg>
+                    <span>借贷状态健康</span>
+                  </>
+                ) : (
+                  <>
+                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+                      />
+                    </svg>
+                    <span>暂无债务</span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -332,7 +465,20 @@ export function Account() {
           {healthFactor !== null && healthFactor < 1.5 && healthFactor !== Infinity && (
             <div className="mt-4 p-4 bg-red-900/30 border border-red-700 rounded-lg">
               <div className="flex items-start gap-3">
-                <span className="text-xl">⚠️</span>
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="h-6 w-6 text-red-400 flex-shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
+                  />
+                </svg>
                 <div>
                   <div className="font-semibold text-red-300 mb-1">清算风险警告</div>
                   <div className="text-sm text-red-200">

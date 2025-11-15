@@ -113,7 +113,16 @@ export default function AssetsPage() {
     {
       symbol: 'USDC',
       name: 'USD Coin',
-      emoji: '💵',
+      emoji: (
+        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
+        </svg>
+      ),
       balance: usdc,
       decimals: 6,
       bgGradient: 'from-blue-400 to-blue-600',
@@ -122,7 +131,12 @@ export default function AssetsPage() {
     {
       symbol: 'DAI',
       name: 'Dai Stablecoin',
-      emoji: '🟡',
+      emoji: (
+        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 10h6M9 14h6" />
+        </svg>
+      ),
       balance: dai,
       decimals: 18,
       bgGradient: 'from-yellow-400 to-yellow-600',
@@ -131,7 +145,16 @@ export default function AssetsPage() {
     {
       symbol: 'LINK',
       name: 'Chainlink',
-      emoji: '🔗',
+      emoji: (
+        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+          />
+        </svg>
+      ),
       balance: linkBalance,
       decimals: 18,
       bgGradient: 'from-indigo-400 to-indigo-600',
@@ -140,7 +163,11 @@ export default function AssetsPage() {
     {
       symbol: 'ETH',
       name: 'Ethereum',
-      emoji: '⟠',
+      emoji: (
+        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+        </svg>
+      ),
       balance: ethBalance,
       decimals: 18,
       bgGradient: 'from-purple-400 to-purple-600',
@@ -154,7 +181,16 @@ export default function AssetsPage() {
       symbol: 'LINK',
       aSymbol: 'aLINK',
       name: 'Supplied LINK',
-      emoji: '🔗',
+      emoji: (
+        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+          />
+        </svg>
+      ),
       balance: aLinkBalance,
       decimals: 18,
       price: 15,
@@ -164,7 +200,16 @@ export default function AssetsPage() {
       symbol: 'WETH',
       aSymbol: 'aWETH',
       name: 'Supplied WETH',
-      emoji: '💎',
+      emoji: (
+        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
+          />
+        </svg>
+      ),
       balance: aWethBalance,
       decimals: 18,
       price: 2000,
@@ -174,7 +219,12 @@ export default function AssetsPage() {
       symbol: 'DAI',
       aSymbol: 'aDAI',
       name: 'Supplied DAI',
-      emoji: '🟡',
+      emoji: (
+        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 10h6M9 14h6" />
+        </svg>
+      ),
       balance: aDaiBalance,
       decimals: 18,
       price: 1,
@@ -184,7 +234,16 @@ export default function AssetsPage() {
       symbol: 'USDC',
       aSymbol: 'aUSDC',
       name: 'Supplied USDC',
-      emoji: '💵',
+      emoji: (
+        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
+        </svg>
+      ),
       balance: aUsdcBalance,
       decimals: 6,
       price: 1,
@@ -196,9 +255,22 @@ export default function AssetsPage() {
     return (
       <div className="max-w-6xl mx-auto px-4 py-12">
         <div className="text-center">
-          <div className="text-6xl mb-4">🔐</div>
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">未连接钱包</h2>
-          <p className="text-gray-600">请先连接钱包以查看您的资产</p>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-16 w-16 text-gray-600 mx-auto mb-4"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+            />
+          </svg>
+          <h2 className="text-2xl font-bold text-gray-100 mb-2">未连接钱包</h2>
+          <p className="text-gray-400">请先连接钱包以查看您的资产</p>
         </div>
       </div>
     )
@@ -209,60 +281,114 @@ export default function AssetsPage() {
       {/* 页面标题 */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-800">我的资产</h1>
-          <p className="text-gray-500 mt-1">查看钱包余额和 Aave 协议头寸</p>
+          <h1 className="text-3xl font-bold text-gray-100">我的资产</h1>
+          <p className="text-gray-400 mt-1">查看钱包余额和 Aave 协议头寸</p>
         </div>
         <RefreshButton onRefresh={handleRefresh} size="md" />
       </div>
 
-      {/* 账户信息卡片 */}
-      <div className="bg-gradient-to-r from-blue-500 to-indigo-600 rounded-xl shadow-lg p-6 text-white">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-blue-100 text-sm mb-1">智能账户地址</p>
-            <p className="font-mono text-sm">{scaAddress || '加载中...'}</p>
+      {/* EOA 和 AA 账户卡片 */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* EOA 账户卡片 */}
+        <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-xl shadow-lg p-6 border border-gray-700">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-12 h-12 bg-red-500 rounded-lg flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                />
+              </svg>
+            </div>
+            <div className="flex-1">
+              <h2 className="text-lg font-bold text-white">EOA 地址</h2>
+              <code className="text-xs text-gray-400 font-mono">
+                {eoaAddress?.slice(0, 6)}...{eoaAddress?.slice(-4)}
+              </code>
+            </div>
+            <span className="px-3 py-1 bg-purple-600 text-white text-xs rounded-lg font-semibold">EOA</span>
           </div>
-          <div className="text-right">
-            <p className="text-blue-100 text-sm mb-1">钱包总价值（估算）</p>
-            <p className="text-3xl font-bold">${calculateWalletValue()}</p>
+          <div className="text-center py-4 bg-gray-900/50 rounded-lg border border-gray-700">
+            <p className="text-gray-400 text-sm mb-1">钱包总价值（估算）</p>
+            <p className="text-3xl font-bold text-white">${calculateWalletValue()}</p>
+          </div>
+        </div>
+
+        {/* AA 账户卡片 */}
+        <div className="bg-gradient-to-br from-gray-800 to-gray-900 rounded-xl shadow-lg p-6 border border-gray-700">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-12 h-12 bg-yellow-500 rounded-lg flex items-center justify-center">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                />
+              </svg>
+            </div>
+            <div className="flex-1">
+              <h2 className="text-lg font-bold text-white">AA 地址</h2>
+              <code className="text-xs text-gray-400 font-mono">
+                {scaAddress?.slice(0, 6)}...{scaAddress?.slice(-4)}
+              </code>
+            </div>
+            <span className="px-3 py-1 bg-blue-600 text-white text-xs rounded-lg font-semibold">AA</span>
+          </div>
+          <div className="text-center py-4 bg-gray-900/50 rounded-lg border border-gray-700">
+            <p className="text-gray-400 text-sm mb-1">Aave 存款价值</p>
+            <p className="text-3xl font-bold text-white">${calculateAaveValue()}</p>
           </div>
         </div>
       </div>
 
       {/* 钱包资产列表 */}
       <div>
-        <h2 className="text-xl font-bold text-gray-800 mb-4">💼 钱包余额</h2>
+        <h2 className="text-xl font-bold text-gray-100 mb-4 flex items-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"
+            />
+          </svg>
+          钱包余额
+        </h2>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
           {walletAssets.map((asset) => {
             const balance = asset.balance != null ? parseFloat(formatUnits(asset.balance, asset.decimals)) : 0
             const hasBalance = balance > 0
 
             return (
-              <div
-                key={asset.symbol}
-                className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 transition-transform hover:scale-105"
-              >
+              <div key={asset.symbol} className="bg-[#1a1f2e] rounded-xl border border-gray-800 p-6 transition-all hover:border-blue-500">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3">
                     <div
-                      className={`w-12 h-12 bg-gradient-to-br ${asset.bgGradient} rounded-full flex items-center justify-center text-2xl`}
+                      className={`w-12 h-12 bg-gradient-to-br ${asset.bgGradient} rounded-full flex items-center justify-center text-white`}
                     >
                       {asset.emoji}
                     </div>
                     <div>
-                      <h3 className={`text-lg font-bold ${asset.textColor}`}>{asset.symbol}</h3>
-                      <p className="text-xs text-gray-500">{asset.name}</p>
+                      <h3 className="text-lg font-bold text-gray-100">{asset.symbol}</h3>
+                      <p className="text-xs text-gray-400">{asset.name}</p>
                     </div>
                   </div>
-                  {hasBalance && <span className="px-3 py-1 bg-green-100 text-green-700 text-xs font-semibold rounded-full">持有中</span>}
+                  {hasBalance && (
+                    <span className="px-3 py-1 bg-green-900/30 text-green-400 text-xs font-semibold rounded-full border border-green-700">
+                      持有中
+                    </span>
+                  )}
                 </div>
 
                 <div className="space-y-2">
                   <div className="flex justify-between items-end">
-                    <span className="text-sm text-gray-600">余额</span>
+                    <span className="text-sm text-gray-400">余额</span>
                     <div className="text-right">
-                      <p className="text-2xl font-bold text-gray-800">{balance.toFixed(asset.decimals === 6 ? 2 : 4)}</p>
-                      <p className="text-xs text-gray-500">{asset.symbol}</p>
+                      <p className="text-2xl font-bold text-gray-100">{balance.toFixed(asset.decimals === 6 ? 2 : 4)}</p>
+                      <p className="text-xs text-gray-400">{asset.symbol}</p>
                     </div>
                   </div>
                 </div>
@@ -273,58 +399,115 @@ export default function AssetsPage() {
       </div>
 
       {/* Aave 协议头寸 */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+      <div className="bg-[#1a1f2e] rounded-xl border border-gray-800 p-6">
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-12 h-12 bg-gradient-to-br from-purple-400 to-pink-400 rounded-full flex items-center justify-center text-2xl">
-            📊
-          </div>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-12 w-12 text-purple-400"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+            />
+          </svg>
           <div>
-            <h2 className="text-xl font-bold text-gray-800">Aave 协议头寸</h2>
-            <p className="text-sm text-gray-500">您今天存入 Aave 的所有资产（aToken）</p>
+            <h2 className="text-xl font-bold text-gray-100">Aave 协议头寸</h2>
+            <p className="text-sm text-gray-400">您今天存入 Aave 的所有资产（aToken）</p>
           </div>
         </div>
 
         {/* 总览卡片 */}
-        <div className="grid grid-cols-3 gap-4 mb-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
           {/* 总供应 */}
-          <div className="bg-green-50 rounded-lg p-4">
-            <p className="text-xs text-green-600 font-medium mb-1">总供应价值</p>
-            <p className="text-2xl font-bold text-green-700">${calculateAaveValue()}</p>
-            <p className="text-xs text-gray-500 mt-1">{countAaveAssets()} 种资产</p>
+          <div className="bg-gradient-to-br from-green-900/40 to-green-800/30 rounded-xl p-5 border border-green-700/50">
+            <div className="flex items-center gap-2 mb-3">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5 text-green-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+              </svg>
+              <p className="text-sm text-green-400 font-semibold">总供应价值</p>
+            </div>
+            <p className="text-3xl font-bold text-green-300 mb-1">${calculateAaveValue()}</p>
+            <p className="text-xs text-gray-400">{countAaveAssets()} 种资产</p>
           </div>
 
           {/* 总借贷 */}
-          <div className="bg-orange-50 rounded-lg p-4">
-            <p className="text-xs text-orange-600 font-medium mb-1">总借贷</p>
-            <p className="text-2xl font-bold text-orange-700">${calculateDebtValue()}</p>
-            <p className="text-xs text-gray-500 mt-1">{countDebtAssets()} 资产</p>
+          <div className="bg-gradient-to-br from-orange-900/40 to-orange-800/30 rounded-xl p-5 border border-orange-700/50">
+            <div className="flex items-center gap-2 mb-3">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5 text-orange-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
+              </svg>
+              <p className="text-sm text-orange-400 font-semibold">总借贷</p>
+            </div>
+            <p className="text-3xl font-bold text-orange-300 mb-1">${calculateDebtValue()}</p>
+            <p className="text-xs text-gray-400">{countDebtAssets()} 种资产</p>
           </div>
 
           {/* 健康因子 */}
-          <div className="bg-blue-50 rounded-lg p-4">
-            <p className="text-xs text-blue-600 font-medium mb-1">健康因子</p>
-            <p className="text-2xl font-bold text-blue-700">
+          <div className="bg-gradient-to-br from-blue-900/40 to-blue-800/30 rounded-xl p-5 border border-blue-700/50">
+            <div className="flex items-center gap-2 mb-3">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-5 w-5 text-blue-400"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              <p className="text-sm text-blue-400 font-semibold">健康因子</p>
+            </div>
+            <p className="text-3xl font-bold text-blue-300 mb-1">
               {userAccountData
                 ? userAccountData.totalDebtBase === 0n
                   ? '∞'
                   : Number(formatUnits(userAccountData.healthFactor, 18)).toFixed(2)
-                : '加载中...'}
+                : '—'}
             </p>
-            <p className="text-xs text-gray-500 mt-1">
+            <p className="text-xs text-gray-400">
               {userAccountData
                 ? userAccountData.totalDebtBase === 0n
                   ? '无负债'
-                  : Number(formatUnits(userAccountData.healthFactor, 18)) >= 1
-                  ? '安全'
+                  : Number(formatUnits(userAccountData.healthFactor, 18)) >= 1.5
+                  ? '健康'
+                  : Number(formatUnits(userAccountData.healthFactor, 18)) >= 1.1
+                  ? '一般'
                   : '风险'
-                : '——'}
+                : '加载中...'}
             </p>
           </div>
         </div>
 
         {/* Aave 头寸详情 */}
         <div className="space-y-3">
-          <h3 className="text-sm font-semibold text-gray-700 mb-3">📈 存入明细</h3>
+          <h3 className="text-sm font-semibold text-gray-300 mb-3 flex items-center gap-2">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              className="h-4 w-4 text-green-400"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+            </svg>
+            存入明细
+          </h3>
           {aavePositions.map((position) => {
             const balance = position.balance != null ? parseFloat(formatUnits(position.balance, position.decimals)) : 0
             const value = balance * position.price
@@ -332,24 +515,24 @@ export default function AssetsPage() {
             // if (balance === 0) return null // 只显示有余额的资产
 
             return (
-              <div key={position.symbol} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+              <div key={position.symbol} className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div
-                      className={`w-10 h-10 bg-gradient-to-br ${position.bgGradient} rounded-full flex items-center justify-center text-xl`}
+                      className={`w-10 h-10 bg-gradient-to-br ${position.bgGradient} rounded-full flex items-center justify-center text-white`}
                     >
                       {position.emoji}
                     </div>
                     <div>
-                      <p className="font-semibold text-gray-800">
-                        {position.symbol} <span className="text-xs text-gray-500">({position.aSymbol})</span>
+                      <p className="font-semibold text-gray-100">
+                        {position.symbol} <span className="text-xs text-gray-400">({position.aSymbol})</span>
                       </p>
-                      <p className="text-xs text-gray-500">{position.name}</p>
+                      <p className="text-xs text-gray-400">{position.name}</p>
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-lg font-bold text-gray-800">{balance.toFixed(4)}</p>
-                    <p className="text-xs text-gray-500">${value.toFixed(2)}</p>
+                    <p className="text-lg font-bold text-gray-100">{balance.toFixed(4)}</p>
+                    <p className="text-xs text-gray-400">${value.toFixed(2)}</p>
                   </div>
                 </div>
               </div>
@@ -358,20 +541,46 @@ export default function AssetsPage() {
 
           {countAaveAssets() === 0 && (
             <div className="text-center py-8">
-              <div className="text-4xl mb-2">💡</div>
-              <p className="text-gray-500">您还没有在 Aave 中存入任何资产</p>
-              <p className="text-sm text-gray-400 mt-1">前往「充值」页面开始存款吧！</p>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-16 w-16 text-gray-600 mx-auto mb-2"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
+                />
+              </svg>
+              <p className="text-gray-400">您还没有在 Aave 中存入任何资产</p>
+              <p className="text-sm text-gray-500 mt-1">前往「充值」页面开始存款吧！</p>
             </div>
           )}
         </div>
       </div>
 
       {/* 说明卡片 */}
-      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
+      <div className="bg-blue-900/20 border border-blue-700/50 rounded-xl p-4">
         <div className="flex items-start gap-2">
-          <span className="text-xl">ℹ️</span>
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            className="h-5 w-5 text-blue-400 mt-0.5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+            />
+          </svg>
           <div>
-            <p className="text-sm text-blue-800">
+            <p className="text-sm text-blue-300">
               <strong>aToken 说明：</strong>当您将资产存入 Aave 后，您会收到相应的 aToken（如 aLINK、aWETH）。aToken
               会随着时间自动增长，代表您的存款和赚取的利息。
             </p>

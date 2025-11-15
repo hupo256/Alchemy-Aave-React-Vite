@@ -62,8 +62,8 @@ export default function HistoryPage() {
     return (
       <div className="max-w-6xl mx-auto px-4 py-12">
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">未连接钱包</h2>
-          <p className="text-gray-600">请先连接钱包以查看操作历史</p>
+          <h2 className="text-2xl font-bold text-gray-100 mb-2">未连接钱包</h2>
+          <p className="text-gray-400">请先连接钱包以查看操作历史</p>
         </div>
       </div>
     )
@@ -72,10 +72,10 @@ export default function HistoryPage() {
   return (
     <div className="max-w-6xl mx-auto px-4 space-y-6">
       {/* 页面标题 */}
-      <div className="flex items-center justify-between min-h-20">
+      <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-gray-800">操作历史</h1>
-          <p className="text-gray-500 mt-1">查看所有充值、借贷等操作记录</p>
+          <h1 className="text-3xl font-bold text-gray-100">操作历史</h1>
+          <p className="text-gray-400 mt-1">查看所有充值、借贷等操作记录</p>
           {lastFetchTime && <p className="text-xs text-gray-400 mt-1">最后更新: {lastFetchTime.toLocaleTimeString()}</p>}
         </div>
         <button
@@ -102,9 +102,9 @@ export default function HistoryPage() {
       </div>
 
       {/* 筛选器 */}
-      <div className="bg-white flex justify-between rounded-lg border border-gray-200 p-4">
+      <div className="bg-[#1a1f2e] flex justify-between rounded-lg border border-gray-800 p-4">
         <div className="flex items-center gap-3 flex-wrap">
-          <span className="text-sm font-medium text-gray-700">筛选类型：</span>
+          <span className="text-sm font-medium text-gray-300">筛选类型：</span>
           {[
             { value: 'all', label: '全部' },
             { value: 'deposit', label: '充值' },
@@ -116,7 +116,7 @@ export default function HistoryPage() {
               key={filter.value}
               onClick={() => setFilterType(filter.value as typeof filterType)}
               className={`px-4 py-2 rounded text-sm font-medium transition-colors ${
-                filterType === filter.value ? 'bg-blue-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                filterType === filter.value ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
               }`}
             >
               {filter.label}
@@ -131,84 +131,84 @@ export default function HistoryPage() {
       </div>
 
       {/* 操作统计 */}
-      <div className="bg-white rounded-lg border border-gray-200 p-6">
-        <h3 className="text-sm font-semibold text-gray-700 mb-4">操作统计</h3>
+      <div className="bg-[#1a1f2e] rounded-lg border border-gray-800 p-6">
+        <h3 className="text-sm font-semibold text-gray-300 mb-4">操作统计</h3>
         <div className="grid grid-cols-4 gap-4">
           <div className="text-center">
-            <p className="text-2xl font-bold text-gray-800">{dataList.length}</p>
-            <p className="text-sm text-gray-500 mt-1">总操作数</p>
+            <p className="text-2xl font-bold text-gray-100">{dataList.length}</p>
+            <p className="text-sm text-gray-400 mt-1">总操作数</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-green-600">{filteredHistory.filter((h) => h.type === 'deposit').length}</p>
-            <p className="text-sm text-gray-500 mt-1">充值次数</p>
+            <p className="text-2xl font-bold text-green-400">{filteredHistory.filter((h) => h.type === 'deposit').length}</p>
+            <p className="text-sm text-gray-400 mt-1">充值次数</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-orange-600">{filteredHistory.filter((h) => h.type === 'borrow').length}</p>
-            <p className="text-sm text-gray-500 mt-1">借贷次数</p>
+            <p className="text-2xl font-bold text-orange-400">{filteredHistory.filter((h) => h.type === 'borrow').length}</p>
+            <p className="text-sm text-gray-400 mt-1">借贷次数</p>
           </div>
           <div className="text-center">
-            <p className="text-2xl font-bold text-purple-600">{filteredHistory.filter((h) => h.status === 'success').length}</p>
-            <p className="text-sm text-gray-500 mt-1">成功次数</p>
+            <p className="text-2xl font-bold text-purple-400">{filteredHistory.filter((h) => h.status === 'success').length}</p>
+            <p className="text-sm text-gray-400 mt-1">成功次数</p>
           </div>
         </div>
       </div>
 
       {/* 历史记录表格 */}
-      <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+      <div className="bg-[#1a1f2e] rounded-lg border border-gray-800 overflow-hidden">
         {filteredHistory.length === 0 ? (
           <div className="p-12 text-center">
-            <h3 className="text-xl font-semibold text-gray-800 mb-2">暂无操作记录</h3>
-            <p className="text-gray-500">您还没有进行任何操作</p>
+            <h3 className="text-xl font-semibold text-gray-100 mb-2">暂无操作记录</h3>
+            <p className="text-gray-400">您还没有进行任何操作</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200 w-full">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-gray-800 w-full">
+              <thead className="bg-gray-900/50">
                 <tr>
-                  <th className="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">操作类型</th>
-                  <th className="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">资产</th>
-                  <th className="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">数量</th>
-                  <th className="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">交易哈希</th>
-                  <th className="p-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">时间</th>
-                  <th className="p-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">状态</th>
+                  <th className="p-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">操作类型</th>
+                  <th className="p-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">资产</th>
+                  <th className="p-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">数量</th>
+                  <th className="p-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">交易哈希</th>
+                  <th className="p-3 text-left text-xs font-medium text-gray-400 uppercase tracking-wider">时间</th>
+                  <th className="p-3 text-center text-xs font-medium text-gray-400 uppercase tracking-wider">状态</th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="divide-y divide-gray-800">
                 {filteredHistory.map((item, index) => (
-                  <tr key={item.id} className={index % 2 === 0 ? 'bg-white' : 'bg-gray-50'}>
+                  <tr key={item.id} className={index % 2 === 0 ? 'bg-[#1a1f2e]' : 'bg-gray-900/30'}>
                     <td className="p-3 py-4 whitespace-nowrap">
                       <span
                         className={`text-sm font-medium ${
                           item.type === 'deposit'
-                            ? 'text-green-600'
+                            ? 'text-green-400'
                             : item.type === 'borrow'
-                            ? 'text-blue-600'
+                            ? 'text-blue-400'
                             : item.type === 'withdraw'
-                            ? 'text-orange-600'
-                            : 'text-purple-600'
+                            ? 'text-orange-400'
+                            : 'text-purple-400'
                         }`}
                       >
                         {getTypeLabel(item.type)}
                       </span>
                     </td>
                     <td className="p-3 py-4 whitespace-nowrap">
-                      <span className="text-sm font-medium text-gray-900">{item.asset}</span>
+                      <span className="text-sm font-medium text-gray-200">{item.asset}</span>
                     </td>
                     <td className="p-3 py-4 whitespace-nowrap">
-                      <span className="text-sm font-mono font-semibold text-gray-900">{item.amount}</span>
+                      <span className="text-sm font-mono font-semibold text-gray-100">{item.amount}</span>
                     </td>
                     <td className="p-3 py-4 whitespace-nowrap">
                       <a
                         href={`https://sepolia.etherscan.io/tx/${item.txHash}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-sm text-blue-600 hover:text-blue-800 hover:underline font-mono"
+                        className="text-sm text-blue-400 hover:text-blue-300 hover:underline font-mono"
                       >
                         {item.txHash.slice(0, 10)}...{item.txHash.slice(-8)}
                       </a>
                     </td>
                     <td className="p-3 py-4 whitespace-nowrap">
-                      <span className="text-sm text-gray-500">
+                      <span className="text-sm text-gray-400">
                         {item.timestamp.toLocaleDateString('zh-CN')} {item.timestamp.toLocaleTimeString('zh-CN')}
                       </span>
                     </td>
@@ -216,10 +216,10 @@ export default function HistoryPage() {
                       <span
                         className={`inline-flex px-2 py-1 text-xs font-semibold rounded ${
                           item.status === 'success'
-                            ? 'bg-green-100 text-green-800'
+                            ? 'bg-green-900/30 text-green-400 border border-green-700'
                             : item.status === 'pending'
-                            ? 'bg-yellow-100 text-yellow-800'
-                            : 'bg-red-100 text-red-800'
+                            ? 'bg-yellow-900/30 text-yellow-400 border border-yellow-700'
+                            : 'bg-red-900/30 text-red-400 border border-red-700'
                         }`}
                       >
                         {getStatusLabel(item.status)}
