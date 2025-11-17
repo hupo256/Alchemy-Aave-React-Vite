@@ -1,10 +1,13 @@
 import { useAccount } from 'wagmi'
 import { WalletConnect } from '@/components/WalletConnect'
+import { UI } from '@/common/uiText'
+import { etherscanAddress } from '@/common/urls'
 import {
   useAaAddress,
   useUsdcBalance,
   useEthBalance,
   useDaiBalance,
+  useLinkBalance,
   useAaveWethBalance,
   useAaveDaiBalance,
   useAaveLinkBalance,
@@ -24,12 +27,14 @@ export function Account() {
   const { data: eoaEthBalance, refetch: refetchEoaEth } = useEthBalance(eoaAddress as `0x${string}` | undefined)
   const { data: eoaDaiBalance, refetch: refetchEoaDai } = useDaiBalance(eoaAddress as `0x${string}` | undefined)
   const { data: eoaUsdcBalance, refetch: refetchEoaUsdc } = useUsdcBalance(eoaAddress as `0x${string}` | undefined)
+  const { data: eoaLinkBalance, refetch: refetchEoaLink } = useLinkBalance(eoaAddress as `0x${string}` | undefined)
   const [eoaWethBalance, setEoaWethBalance] = useState<bigint | null>(null)
 
   // AA 余额
   const { data: aaEthBalance, refetch: refetchAaEth } = useEthBalance(scaAddress)
   const { data: aaDaiBalance, refetch: refetchAaDai } = useDaiBalance(scaAddress)
   const { data: aaUsdcBalance, refetch: refetchAaUsdc } = useUsdcBalance(scaAddress)
+  const { data: aaLinkBalance, refetch: refetchAaLink } = useLinkBalance(scaAddress)
   const [aaWethBalance, setAaWethBalance] = useState<bigint | null>(null)
 
   // Aave aToken 余额
@@ -146,10 +151,12 @@ export function Account() {
       refetchEoaEth(),
       refetchEoaDai(),
       refetchEoaUsdc(),
+      refetchEoaLink(),
       // AA 余额
       refetchAaEth(),
       refetchAaDai(),
       refetchAaUsdc(),
+      refetchAaLink(),
       // Aave aToken 余额
       refetchAWeth(),
       refetchADai(),
@@ -232,12 +239,12 @@ export function Account() {
                     复制
                   </button>
                   <a
-                    href={`https://sepolia.etherscan.io/address/${eoaAddress}`}
+                    href={etherscanAddress(eoaAddress || '')}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-2 py-1 bg-blue-600 hover:bg-blue-500 text-white text-xs rounded transition-colors"
                   >
-                    区块浏览器
+                    {UI.BLOCK_EXPLORER}
                   </a>
                   <span className="px-2 py-1 bg-purple-600 text-white text-xs rounded">EOA</span>
                 </div>
@@ -264,6 +271,11 @@ export function Account() {
               <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
                 <div className="text-xs text-gray-400 mb-1">USDC</div>
                 <div className="text-xl font-bold text-white">{formatBalance(eoaUsdcBalance, 6)}</div>
+              </div>
+
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">LINK</div>
+                <div className="text-xl font-bold text-white">{formatBalance(eoaLinkBalance, 18)}</div>
               </div>
             </div>
           </div>
@@ -300,12 +312,12 @@ export function Account() {
                     复制
                   </button>
                   <a
-                    href={`https://sepolia.etherscan.io/address/${scaAddress}`}
+                    href={etherscanAddress(scaAddress || '')}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-2 py-1 bg-blue-600 hover:bg-blue-500 text-white text-xs rounded transition-colors"
                   >
-                    区块浏览器
+                    {UI.BLOCK_EXPLORER}
                   </a>
                   <span className="px-2 py-1 bg-purple-600 text-white text-xs rounded">AA</span>
                 </div>
@@ -332,6 +344,11 @@ export function Account() {
               <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
                 <div className="text-xs text-gray-400 mb-1">USDC</div>
                 <div className="text-xl font-bold text-white">{formatBalance(aaUsdcBalance, 6)}</div>
+              </div>
+
+              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
+                <div className="text-xs text-gray-400 mb-1">LINK</div>
+                <div className="text-xl font-bold text-white">{formatBalance(aaLinkBalance, 18)}</div>
               </div>
 
               <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">

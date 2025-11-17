@@ -1,5 +1,7 @@
 import { useAccount } from 'wagmi'
 import { useEffect, useState } from 'react'
+import { UI } from '@/common/uiText'
+import { etherscanTx } from '@/common/urls'
 import { useAaAddress } from '@/lib/queries'
 import { fetchAaveHistory, type ParsedEvent } from '@/lib/history'
 
@@ -125,7 +127,7 @@ export default function HistoryPage() {
         </div>
 
         <div className="text-xs flex flex-col items-end gap-1">
-          <span className="px-2 py-1 bg-green-100 text-green-700 font-medium rounded">Sepolia</span>
+          <span className="px-2 py-1 bg-green-100 text-green-700 font-medium rounded">{UI.CHAIN_NAME}</span>
           <p className="font-mono text-gray-400">{scaAddress || '加载中...'}</p>
         </div>
       </div>
@@ -199,7 +201,7 @@ export default function HistoryPage() {
                     </td>
                     <td className="p-3 py-4 whitespace-nowrap">
                       <a
-                        href={`https://sepolia.etherscan.io/tx/${item.txHash}`}
+                        href={etherscanTx(item.txHash)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-sm text-blue-400 hover:text-blue-300 hover:underline font-mono"

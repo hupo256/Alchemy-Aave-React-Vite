@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
+import { UI } from '@/common/uiText'
 
 export function Home() {
   return (
     <div className="space-y-8">
       <div className="text-center">
-        <h1 className="text-4xl font-bold text-gray-100 mb-4">欢迎使用 Aave DeFi 平台</h1>
-        <p className="text-xl text-gray-400 mb-8">基于 Account Abstraction 的智能充值解决方案</p>
+        <h1 className="text-4xl font-bold text-gray-100 mb-4">{UI.HOME_WELCOME_TITLE}</h1>
+        <p className="text-xl text-gray-400 mb-8">{UI.HOME_SUBTITLE}</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -23,8 +24,8 @@ export function Home() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
               </svg>
             </div>
-            <h3 className="text-xl font-bold text-gray-100 mb-2 group-hover:text-blue-400">智能充值</h3>
-            <p className="text-gray-400 text-sm">自动检测 Supply Cap，智能切换资产充值到 Aave</p>
+            <h3 className="text-xl font-bold text-gray-100 mb-2 group-hover:text-blue-400">{UI.HOME_CARD_DEPOSIT_TITLE}</h3>
+            <p className="text-gray-400 text-sm">{UI.HOME_FEATURE_AUTOSWITCH}</p>
           </div>
         </Link>
 
@@ -47,7 +48,7 @@ export function Home() {
                 />
               </svg>
             </div>
-            <h3 className="text-xl font-bold text-gray-100 mb-2 group-hover:text-green-400">账户管理</h3>
+            <h3 className="text-xl font-bold text-gray-100 mb-2 group-hover:text-green-400">{UI.HOME_CARD_ACCOUNT_TITLE}</h3>
             <p className="text-gray-400 text-sm">查看智能账户地址、余额和交易历史</p>
           </div>
         </Link>
@@ -71,7 +72,7 @@ export function Home() {
                 />
               </svg>
             </div>
-            <h3 className="text-xl font-bold text-gray-100 mb-2 group-hover:text-purple-400">资产详情</h3>
+            <h3 className="text-xl font-bold text-gray-100 mb-2 group-hover:text-purple-400">{UI.HOME_CARD_DETAILS_TITLE}</h3>
             <p className="text-gray-400 text-sm">查看 Aave 市场数据、Supply Cap 和利率信息</p>
           </div>
         </Link>
@@ -95,7 +96,7 @@ export function Home() {
                 />
               </svg>
             </div>
-            <h3 className="text-xl font-bold text-gray-100 mb-2 group-hover:text-orange-400">Aave 官网</h3>
+            <h3 className="text-xl font-bold text-gray-100 mb-2 group-hover:text-orange-400">{UI.HOME_CARD_AAVE_TITLE}</h3>
             <p className="text-gray-400 text-sm">访问 Aave 官方平台了解更多信息</p>
           </div>
         </a>

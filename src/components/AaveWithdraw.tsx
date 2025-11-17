@@ -250,12 +250,12 @@ export function AaveWithdraw() {
                 <p className="text-green-800 font-semibold text-lg">提现成功！</p>
                 <p className="text-sm text-green-700 mt-2 break-all font-mono">{txHash}</p>
                 <a
-                  href={`https://sepolia.etherscan.io/tx/${txHash}`}
+                  href={etherscanTx(txHash)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-sm text-blue-600 hover:text-blue-700 font-medium mt-3"
                 >
-                  在 Etherscan 上查看
+                  {UI.VIEW_ON_ETHERSCAN}
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
                       strokeLinecap="round"

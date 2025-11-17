@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { Address } from 'viem'
+import { createPublicClient, http } from 'viem'
 import { getBalance } from '@/lib/balance'
 import { getUsdcBalance } from '@/lib/usdc'
 import { getAllowance, getErc20Balance } from '@/lib/erc20'
@@ -12,12 +13,12 @@ import {
   LINK_ADDRESS,
   WETH_ADDRESS,
   CHAIN,
-  AAVE_PROTOCOL_DATA_PROVIDER_ADDRESS,
+  AAVE_ALINK_ADDRESS,
+  AAVE_ADAI_ADDRESS,
+  AAVE_AWETH_ADDRESS,
 } from '@/config/constants'
-import { AAVE_PROTOCOL_DATA_PROVIDER_ABI } from '@/contracts/abis'
-import { createPublicClient, http } from 'viem'
-import { discoverDataProviderFromPool } from '@/lib/aave'
 import { AAVE_POOL_ABI } from '@/contracts/abis'
+import { getReserveTokenAddresses } from '@/lib/aaveTokenCache'
 
 export const qk = {
   aaAddress: (eoa?: Address | null) => ['aa-address', eoa] as const,
@@ -85,13 +86,15 @@ export function useAllowanceUSDC(owner?: Address | null, spender: Address = AAVE
 }
 
 // Query Aave aToken balances (interest-bearing tokens representing deposits)
+// 优化：直接使用已知的 aToken 地址常量，避免动态查询导致的 RPC 调用
+
 export function useAaveLinkBalance(addr?: Address | null) {
   return useQuery({
     queryKey: ['aave', 'aTokenBalance', 'LINK', addr],
     enabled: Boolean(addr),
-    queryFn: async () => {
-      const aTokenAddr = await getATokenAddressForAsset(LINK_ADDRESS as Address)
-      return getErc20Balance(aTokenAddr, addr as Address)
+    queryFn: () => {
+      // 直接使用 aLINK 常量地址，无需运行时查询
+      return getErc20Balance(AAVE_ALINK_ADDRESS as Address, addr as Address)
     },
   })
 }
@@ -100,9 +103,9 @@ export function useAaveDaiBalance(addr?: Address | null) {
   return useQuery({
     queryKey: ['aave', 'aTokenBalance', 'DAI', addr],
     enabled: Boolean(addr),
-    queryFn: async () => {
-      const aTokenAddr = await getATokenAddressForAsset(DAI_ADDRESS as Address)
-      return getErc20Balance(aTokenAddr, addr as Address)
+    queryFn: () => {
+      // 直接使用 aDAI 常量地址，无需运行时查询
+      return getErc20Balance(AAVE_ADAI_ADDRESS as Address, addr as Address)
     },
   })
 }
@@ -111,31 +114,25 @@ export function useAaveWethBalance(addr?: Address | null) {
   return useQuery({
     queryKey: ['aave', 'aTokenBalance', 'WETH', addr],
     enabled: Boolean(addr),
-    queryFn: async () => {
-      const aTokenAddr = await getATokenAddressForAsset(WETH_ADDRESS as Address)
-      return getErc20Balance(aTokenAddr, addr as Address)
+    queryFn: () => {
+      // 直接使用 aWETH 常量地址，无需运行时查询
+      return getErc20Balance(AAVE_AWETH_ADDRESS as Address, addr as Address)
     },
   })
 }
 
-// aUSDC balance
+// aUSDC balance - 优先使用常量，避免运行时查询
 export function useATokenBalance(addr?: Address | null) {
-  /**
-   * 优先使用常量中的 aUSDC 地址；若未提供，则通过 DataProvider 动态发现
-   */
   return useQuery({
     queryKey: ['aave', 'aTokenBalance', 'USDC', addr],
     enabled: Boolean(addr),
-    queryFn: async () => {
-      try {
-        const aTokenAddr = await getATokenAddressForAsset(USDC_ADDRESS as Address)
-        return getErc20Balance(aTokenAddr, addr as Address)
-      } catch {
-        if (AAVE_AUSDC_ADDRESS && (AAVE_AUSDC_ADDRESS as string).length > 0) {
-          return getErc20Balance(AAVE_AUSDC_ADDRESS as Address, addr as Address)
-        }
-        throw new Error('无法获取 aUSDC 地址')
+    queryFn: () => {
+      // 直接使用 aUSDC 常量地址，无需运行时查询
+      if (AAVE_AUSDC_ADDRESS && (AAVE_AUSDC_ADDRESS as string).length > 0) {
+        return getErc20Balance(AAVE_AUSDC_ADDRESS as Address, addr as Address)
       }
+      // 如果常量为空，则无法获取
+      throw new Error('缺少 aUSDC 地址常量')
     },
   })
 }
@@ -154,37 +151,13 @@ export function useInvalidate() {
   }
 }
 
-// src/lib/queries.ts (添加以下内容)
-import { useReadContract } from 'wagmi'
-import { erc20Abi } from 'viem'
-
-// 动态读取指定底层资产的 aToken 地址
-async function getATokenAddressForAsset(asset: Address): Promise<Address> {
-  const publicClient = createPublicClient({ chain: CHAIN, transport: http() })
-  const provider = (AAVE_PROTOCOL_DATA_PROVIDER_ADDRESS as Address) || (await discoverDataProviderFromPool())
-  const [aToken] = (await publicClient.readContract({
-    address: provider,
-    abi: AAVE_PROTOCOL_DATA_PROVIDER_ABI,
-    functionName: 'getReserveTokensAddresses',
-    args: [asset],
-  })) as [Address, Address, Address]
-  return aToken
-}
-
-// 动态读取指定底层资产的 variable debt token 地址
+// 动态读取指定底层资产的 variable debt token 地址（使用缓存系统避免 429 错误）
 async function getVariableDebtTokenAddressForAsset(asset: Address): Promise<Address> {
-  const publicClient = createPublicClient({ chain: CHAIN, transport: http() })
-  const provider = (AAVE_PROTOCOL_DATA_PROVIDER_ADDRESS as Address) || (await discoverDataProviderFromPool())
-  const [, , variableDebtToken] = (await publicClient.readContract({
-    address: provider,
-    abi: AAVE_PROTOCOL_DATA_PROVIDER_ABI,
-    functionName: 'getReserveTokensAddresses',
-    args: [asset],
-  })) as [Address, Address, Address]
-  return variableDebtToken
+  const tokens = await getReserveTokenAddresses(asset)
+  return tokens.variableDebtToken
 }
 
-// 获取用户在Aave中的 variable debt 余额（自动发现 token 地址）
+// 获取用户在Aave中的 variable debt 余额（使用缓存的 token 地址查询）
 export const useUserDebtBalance = (userAddress: `0x${string}` | undefined, underlyingAsset: `0x${string}`) => {
   return useQuery({
     queryKey: ['aave', 'variableDebtBalance', underlyingAsset, userAddress],
