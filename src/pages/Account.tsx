@@ -15,6 +15,8 @@ import {
   useAaveUserAccountData,
 } from '@/lib/queries'
 import { formatUnits } from 'viem'
+import type { UserAccountDataLike } from '@/components/HealthBadge'
+import { HealthBadge } from '@/components/HealthBadge'
 import { getBalance } from '@/lib/balance'
 import { useState, useEffect } from 'react'
 import { WETH_ADDRESS } from '@/config/constants'
@@ -71,78 +73,15 @@ export function Account() {
   // 健康因子计算
   const healthFactor = userAccountData?.healthFactor ? parseFloat(formatUnits(userAccountData.healthFactor, 18)) : null
 
-  const getHealthFactorStatus = (hf: number | null) => {
-    if (hf === null || hf === Infinity) {
-      return {
-        color: 'text-gray-400',
-        bgColor: 'bg-gray-700',
-        label: '无债务',
-        icon: (
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        ),
+  // 为 HealthBadge 转换类型（currentLiquidationThreshold 需要 number）
+  const userAccountDataForBadge: UserAccountDataLike | null = userAccountData
+    ? {
+        ...userAccountData,
+        currentLiquidationThreshold: userAccountData.currentLiquidationThreshold
+          ? Number(userAccountData.currentLiquidationThreshold)
+          : null,
       }
-    }
-    if (hf < 1.1) {
-      return {
-        color: 'text-red-400',
-        bgColor: 'bg-red-900/50',
-        label: '危险',
-        icon: (
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-            />
-          </svg>
-        ),
-      }
-    }
-    if (hf < 1.5) {
-      return {
-        color: 'text-orange-400',
-        bgColor: 'bg-orange-900/50',
-        label: '警告',
-        icon: (
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-orange-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        ),
-      }
-    }
-    if (hf < 2) {
-      return {
-        color: 'text-yellow-400',
-        bgColor: 'bg-yellow-900/50',
-        label: '一般',
-        icon: (
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-yellow-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-        ),
-      }
-    }
-    return {
-      color: 'text-green-400',
-      bgColor: 'bg-green-900/50',
-      label: '健康',
-      icon: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-8 w-8 text-green-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-        </svg>
-      ),
-    }
-  }
-
-  const healthFactorStatus = getHealthFactorStatus(healthFactor)
+    : null
 
   // 手动刷新所有余额
   const handleRefreshAll = async () => {
@@ -376,137 +315,7 @@ export function Account() {
       )}
 
       {/* Aave 健康因子详情 */}
-      {isConnected && userAccountData && (
-        <div
-          className={`${healthFactorStatus.bgColor} border-2 ${healthFactorStatus.color.replace(
-            'text-',
-            'border-'
-          )} rounded-xl p-6 shadow-lg`}
-        >
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-3">
-              <div className="flex-shrink-0">{healthFactorStatus.icon}</div>
-              <div>
-                <div className="text-sm font-semibold text-gray-300">Aave 健康因子</div>
-                <div className={`text-3xl font-bold ${healthFactorStatus.color}`}>
-                  {healthFactor === null || healthFactor === Infinity ? '∞' : healthFactor.toFixed(2)}
-                </div>
-              </div>
-            </div>
-            <div className="justify-self-end">
-              <div
-                className={`px-4 py-2 text-center rounded-full text-sm  font-semibold ${healthFactorStatus.bgColor} ${
-                  healthFactorStatus.color
-                } border ${healthFactorStatus.color.replace('text-', 'border-')}`}
-              >
-                {healthFactorStatus.label}
-              </div>
-              <div className="text-xs text-gray-400 mt-2 flex items-center gap-1">
-                {healthFactor && healthFactor < 2 && healthFactor !== Infinity ? (
-                  <>
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                      />
-                    </svg>
-                    <span>建议增加抵押品或偿还部分债务</span>
-                  </>
-                ) : healthFactor !== null && healthFactor !== Infinity ? (
-                  <>
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                      />
-                    </svg>
-                    <span>借贷状态健康</span>
-                  </>
-                ) : (
-                  <>
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"
-                      />
-                    </svg>
-                    <span>暂无债务</span>
-                  </>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* 详细数据 */}
-          <div className="mt-4 pt-4 border-t border-gray-600 grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
-              <div className="text-xs text-gray-400 mb-1">总抵押品 (USD)</div>
-              <div className="text-xl font-bold text-white">
-                ${userAccountData.totalCollateralBase ? parseFloat(formatUnits(userAccountData.totalCollateralBase, 8)).toFixed(2) : '0.00'}
-              </div>
-            </div>
-
-            <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
-              <div className="text-xs text-gray-400 mb-1">总债务 (USD)</div>
-              <div className="text-xl font-bold text-white">
-                ${userAccountData.totalDebtBase ? parseFloat(formatUnits(userAccountData.totalDebtBase, 8)).toFixed(2) : '0.00'}
-              </div>
-            </div>
-
-            <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
-              <div className="text-xs text-gray-400 mb-1">可借额度 (USD)</div>
-              <div className="text-xl font-bold text-white">
-                $
-                {userAccountData.availableBorrowsBase
-                  ? parseFloat(formatUnits(userAccountData.availableBorrowsBase, 8)).toFixed(2)
-                  : '0.00'}
-              </div>
-            </div>
-
-            <div className="bg-gray-800/50 rounded-lg p-4 border border-gray-700">
-              <div className="text-xs text-gray-400 mb-1">清算阈值</div>
-              <div className="text-xl font-bold text-white">
-                {userAccountData.currentLiquidationThreshold ? (Number(userAccountData.currentLiquidationThreshold) / 100).toFixed(0) : '0'}
-                %
-              </div>
-            </div>
-          </div>
-
-          {/* 风险提示 */}
-          {healthFactor !== null && healthFactor < 1.5 && healthFactor !== Infinity && (
-            <div className="mt-4 p-4 bg-red-900/30 border border-red-700 rounded-lg">
-              <div className="flex items-start gap-3">
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="h-6 w-6 text-red-400 flex-shrink-0"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-                  />
-                </svg>
-                <div>
-                  <div className="font-semibold text-red-300 mb-1">清算风险警告</div>
-                  <div className="text-sm text-red-200">
-                    您的健康因子较低。当健康因子低于 1.0 时，您的抵押品可能会被清算。建议立即采取措施提高健康因子。
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      {isConnected && userAccountData && <HealthBadge hf={healthFactor} userAccountData={userAccountDataForBadge} />}
     </div>
   )
 }

@@ -10,6 +10,7 @@ import { getBalance } from '@/lib/balance'
 import { UI } from '@/common/uiText'
 import { etherscanTx } from '@/common/urls'
 import { AssetSelector } from '@/components/AssetSelector'
+import { getHealthFactorStatus } from '@/lib/health'
 
 /**
  * AaveBorrow - Aave 借贷组件
@@ -57,15 +58,6 @@ export function AaveBorrow() {
 
   // 计算健康因子（1e18 精度）
   const healthFactor = userAccountData?.healthFactor ? parseFloat(formatUnits(userAccountData.healthFactor, 18)) : null
-
-  // 健康因子状态判断
-  const getHealthFactorStatus = (hf: number | null) => {
-    if (hf === null || hf === Infinity) return { color: 'text-gray-500', bgColor: 'bg-gray-100', label: '无债务', icon: '⚪' }
-    if (hf < 1.1) return { color: 'text-red-600', bgColor: 'bg-red-100', label: '危险', icon: '🔴' }
-    if (hf < 1.5) return { color: 'text-orange-600', bgColor: 'bg-orange-100', label: '警告', icon: '🟠' }
-    if (hf < 2) return { color: 'text-yellow-600', bgColor: 'bg-yellow-100', label: '一般', icon: '🟡' }
-    return { color: 'text-green-600', bgColor: 'bg-green-100', label: '健康', icon: '🟢' }
-  }
 
   const healthFactorStatus = getHealthFactorStatus(healthFactor)
 
@@ -219,7 +211,9 @@ export function AaveBorrow() {
             {userAccountData && (
               <div className="flex items-center justify-between bg-gray-800/50 rounded-lg p-4 border border-gray-800">
                 <div className="flex items-center gap-3">
-                  <span className="text-xl">{healthFactorStatus.icon}</span>
+                  <span className="text-xl">
+                    <healthFactorStatus.Icon className="h-6 w-6" />
+                  </span>
                   <div>
                     <div className="text-xs text-gray-400">健康因子</div>
                     <div className={`text-lg font-bold ${healthFactorStatus.color}`}>
