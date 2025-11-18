@@ -166,6 +166,52 @@ const account = await createAASmartAccount(eoaAddress)
 const txHash = await sendUserOperation(account, [call])
 ```
 
+### AA 发送与 Paymaster 回退（注意事项与调试）
+
+项目中使用了统一的 `sendUserOperationWithFallback` 辅助函数来发送 UserOperation：
+
+- 默认优先使用配置了 Alchemy Gas Manager（Paymaster）的 AA 客户端（赞助 Gas）。
+- 当 Alchemy/Paymaster 返回配额或策略相关错误（例如配额用尽、策略限制、HTTP 429 等）时，函数会自动：
+  1. 记录一次可读日志（时间戳 + 简要错误信息），
+  2. 创建一个“无赞助”AA 客户端（用户自付 Gas），
+  3. 使用无赞助客户端重试发送并等待上链结果。
+
+关键点：
+
+- 函数签名示例：
+
+```ts
+sendUserOperationWithFallback(eoaAddress, client, calls, (msg) => console.log(msg))
+```
+
+- `onLog` 参数会接收时间戳化的运行日志，便于 UI 层或调试工具显示回退流程（例如：检测到 paymaster 配额、已创建无赞助客户端、重试成功的 txHash 等）。
+- 错误检测策略并非完全依赖字符串匹配：会检查 JSON-RPC `code`（例如 `-32602`）、HTTP 状态码（`429`）、以及 `response.data.error.message` / `cause` 等位置的关键字（如 `quota`、`Policy`、`rate limit`、`too many requests`）。
+
+调试步骤：
+
+1. 启动本地 dev：
+
+```bash
+pnpm install
+pnpm dev
+```
+
+2. 在浏览器控制台或组件回调中观察 `onLog` 输出，典型日志：
+
+```
+2025-11-18T12:00:00.000Z - 正在通过 AA 客户端发送 UserOperation（尝试使用 sponsor）; calls=1
+2025-11-18T12:00:01.000Z - sendUserOperation 出错: Policy's max count per spender exceeded
+2025-11-18T12:00:01.200Z - ⚠️ 检测到 Paymaster 配额/策略错误，准备回退到无赞助客户端（用户自付 Gas）
+2025-11-18T12:00:02.000Z - 已创建无赞助 AA 客户端，准备重试 sendUserOperation（用户付费）
+2025-11-18T12:00:03.500Z - waitForUserOperation 返回 txHash=0x...（无赞助 / 用户自付）
+```
+
+3. 如果遇到未被捕获的 Paymaster 错误，请把完整的 error 对象粘贴到 Issue/日志中（包含 `response.status`、`response.data`、`cause` 字段），以便扩展检测规则。
+
+4. 本地模拟 Paymaster 限流：可以在请求层或 Mock Provider 注入一个包含 `status: 429` 或 message 包含 `Policy` 的错误，验证回退逻辑是否触发。
+
+添加代币或修改行为：参考 `src/config/assets.ts` 与 `src/lib/aa.ts` 中的实现。
+
 ## 常见问题
 
 ### Q: Paymaster 429 错误？

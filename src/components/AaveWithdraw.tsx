@@ -1,7 +1,7 @@
 import { useAccount } from 'wagmi'
 import { useState } from 'react'
 import { formatUnits, parseUnits, type Hash } from 'viem'
-import { createAASmartAccount, sendUserOperation, waitForUserOperation } from '@/lib/aa'
+import { createAASmartAccount, sendUserOperationWithFallback } from '@/lib/aa'
 import { createAaveWithdrawCall } from '@/lib/aave'
 import { useAaAddress, useAaveLinkBalance, useAaveDaiBalance, useAaveWethBalance, useATokenBalance } from '@/lib/queries'
 import { USDC_ADDRESS, DAI_ADDRESS, LINK_ADDRESS, WETH_ADDRESS } from '@/config/constants'
@@ -80,17 +80,18 @@ export function AaveWithdraw() {
       addLog('构建 Aave withdraw 调用...')
       const call = createAaveWithdrawCall(currentTokenAddress as `0x${string}`, amountWei, smartAccountAddress as `0x${string}`)
 
-      // Step 4: 发送 UserOperation
-      addLog('发送 UserOperation（使用 Paymaster 赞助 Gas）...')
-      const uoHash = await sendUserOperation(smartAccount, [call])
+      // Step 4: 发送 UserOperation（尝试使用 Paymaster，遇到配额超限回退）
+      const { txHash: finalTxHash, usedPaymaster } = await sendUserOperationWithFallback(
+        eoaAddress as `0x${string}`,
+        smartAccount,
+        [call],
+        addLog
+      )
 
-      // Step 5: 等待交易确认
-      addLog('等待交易确认...')
-      const finalTxHash = await waitForUserOperation(smartAccount, uoHash)
-
-      setTxHash(finalTxHash)
+      if (finalTxHash) setTxHash(finalTxHash)
       setAmount('')
       addLog(`✅ 提现成功！交易哈希: ${finalTxHash}`)
+      if (!usedPaymaster) addLog('💡 本次交易使用了您账户的 ETH 支付 Gas 费用')
 
       // 刷新余额
       toRefreshBalance()
@@ -147,7 +148,7 @@ export function AaveWithdraw() {
                 { id: 'USDC', label: 'USDC', balance: aUsdcBalance, decimals: 6, bgColor: 'bg-blue-100' },
                 { id: 'DAI', label: 'DAI', balance: aDaiBalance, decimals: 18, bgColor: 'bg-yellow-100' },
                 { id: 'LINK', label: 'LINK', balance: aLinkBalance, decimals: 18, bgColor: 'bg-blue-200' },
-                { id: 'WETH', label: 'WETH', balance: aWethBalance, decimals: 18, bgColor: 'bg-purple-100' },
+                { id: 'ETH', label: 'WETH', balance: aWethBalance, decimals: 18, bgColor: 'bg-purple-100' },
               ]}
               disabled={isWithdrawing}
               colorScheme="indigo"

@@ -1,7 +1,7 @@
 import { useAccount } from 'wagmi'
 import { useState, useEffect } from 'react'
 import { parseUnits, formatUnits, type Hash } from 'viem'
-import { createAASmartAccount, createAASmartAccountUnsponsored, sendUserOperation, waitForUserOperation } from '@/lib/aa'
+import { createAASmartAccount, sendUserOperationWithFallback } from '@/lib/aa'
 import { USDC_ADDRESS, DAI_ADDRESS, LINK_ADDRESS, WETH_ADDRESS, AAVE_V3_POOL_ADDRESS } from '@/config/constants'
 import { useAaAddress, useUsdcBalance, useDaiBalance, useLinkBalance, useEthBalance, useAaveUserAccountData } from '@/lib/queries'
 import { AAVE_POOL_ABI } from '@/contracts/abis'
@@ -96,9 +96,8 @@ export function AaveBorrow() {
 
       // Step 1: 创建智能账户 (使用 Paymaster)
       addLog('创建智能账户...')
-      let smartAccount = await createAASmartAccount(eoaAddress)
+      const smartAccount = await createAASmartAccount(eoaAddress)
       const smartAccountAddress = smartAccount.account?.address
-      let usedPaymaster = true
 
       if (!smartAccountAddress) {
         throw new Error('无法获取智能账户地址')
@@ -126,38 +125,18 @@ export function AaveBorrow() {
         },
       ]
 
-      // Step 4: 尝试使用 Paymaster 执行借贷
-      let finalTxHash: Hash
-      try {
-        addLog('从 Aave 借贷（使用 Paymaster 赞助 Gas）...')
-        const borrowHash = await sendUserOperation(smartAccount, calls)
-        finalTxHash = await waitForUserOperation(smartAccount, borrowHash)
-      } catch (paymasterError) {
-        const errorMsg = paymasterError instanceof Error ? paymasterError.message : String(paymasterError)
-
-        // 检查是否是 Paymaster 配额超限错误
-        if (errorMsg.includes('Policy') && errorMsg.includes('exceeded')) {
-          addLog('⚠️ Paymaster 配额已用完，切换到用户自付 Gas 模式...')
-
-          // 重新创建不使用 Paymaster 的智能账户
-          smartAccount = await createAASmartAccountUnsponsored(eoaAddress)
-          usedPaymaster = false
-
-          addLog('从 Aave 借贷（用户自付 Gas）...')
-          const borrowHash = await sendUserOperation(smartAccount, calls)
-          finalTxHash = await waitForUserOperation(smartAccount, borrowHash)
-        } else {
-          // 其他错误直接抛出
-          throw paymasterError
-        }
-      }
+      // Step 4: 发送 UserOperation（尝试使用 Paymaster，遇到配额超限回退）
+      const { txHash: finalTxHash, usedPaymaster } = await sendUserOperationWithFallback(
+        eoaAddress as `0x${string}`,
+        smartAccount,
+        calls,
+        addLog
+      )
 
       setTxHash(finalTxHash)
       setAmount('')
       addLog(`✅ 借贷成功！交易哈希: ${finalTxHash}`)
-      if (!usedPaymaster) {
-        addLog('💡 本次交易使用了您账户的 ETH 支付 Gas 费用')
-      }
+      if (!usedPaymaster) addLog('💡 本次交易使用了您账户的 ETH 支付 Gas 费用')
 
       // 刷新余额
       toRefreshBalance()
@@ -237,7 +216,7 @@ export function AaveBorrow() {
                 { id: 'USDC', label: 'USDC', balance: aaUsdc, decimals: 6, bgColor: 'bg-blue-100' },
                 { id: 'DAI', label: 'DAI', balance: aaDai, decimals: 18, bgColor: 'bg-yellow-100' },
                 { id: 'LINK', label: 'LINK', balance: aaLink, decimals: 18, bgColor: 'bg-blue-200' },
-                { id: 'WETH', label: 'WETH', balance: aaWeth, decimals: 18, bgColor: 'bg-purple-100' },
+                { id: 'ETH', label: 'WETH', balance: aaWeth, decimals: 18, bgColor: 'bg-purple-100' },
               ]}
               disabled={isBorrowing}
               colorScheme="orange"

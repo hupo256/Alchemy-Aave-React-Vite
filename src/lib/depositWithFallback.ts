@@ -1,44 +1,12 @@
 import { parseUnits, formatUnits, type Address, type Hash } from 'viem'
-import { createAASmartAccount, createAASmartAccountUnsponsored, sendUserOperation, waitForUserOperation } from './aa'
+import { createAASmartAccount, sendUserOperationWithFallback } from './aa'
 import { createAaveDepositSupertransaction } from './aave'
 import { buildWethDepositCall } from './weth'
 import { WETH_ADDRESS, AAVE_V3_POOL_ADDRESS } from '@/config/constants'
 import { encodeFunctionData } from 'viem'
 import { ERC20_ABI, AAVE_POOL_ABI } from '@/contracts/abis'
 
-/**
- * 执行 UserOperation，支持 Paymaster 失败时自动回退到用户自付 Gas
- */
-async function sendUserOperationWithFallback(
-  eoaAddress: Address,
-  smartAccount: Awaited<ReturnType<typeof createAASmartAccount>>,
-  calls: Array<{ to: Address; data: `0x${string}`; value?: bigint }>,
-  onLog?: (message: string) => void
-): Promise<{ txHash: Hash; usedPaymaster: boolean }> {
-  try {
-    const hash = await sendUserOperation(smartAccount, calls)
-    const txHash = await waitForUserOperation(smartAccount, hash)
-    return { txHash, usedPaymaster: true }
-  } catch (paymasterError) {
-    const errorMsg = paymasterError instanceof Error ? paymasterError.message : String(paymasterError)
-
-    // 检查是否是 Paymaster 配额超限错误
-    if (errorMsg.includes('Policy') && errorMsg.includes('exceeded')) {
-      onLog?.('⚠️ Paymaster 配额已用完，切换到用户自付 Gas 模式...')
-
-      // 重新创建不使用 Paymaster 的智能账户
-      const unsponsoredAccount = await createAASmartAccountUnsponsored(eoaAddress)
-      const hash = await sendUserOperation(unsponsoredAccount, calls)
-      const txHash = await waitForUserOperation(unsponsoredAccount, hash)
-
-      onLog?.('💡 本次交易使用了您账户的 ETH 支付 Gas 费用')
-      return { txHash, usedPaymaster: false }
-    } else {
-      // 其他错误直接抛出
-      throw paymasterError
-    }
-  }
-}
+// Using shared `sendUserOperationWithFallback` from `src/lib/aa.ts`
 
 export interface DepositResult {
   success: boolean
@@ -272,7 +240,7 @@ async function depositEthAsWeth(options: {
   smartAccount: any
   onLog?: (message: string) => void
 }): Promise<DepositResult> {
-  const { smartAccountAddress, amount, ethBalance, smartAccount, onLog } = options
+  const { eoaAddress, smartAccountAddress, amount, ethBalance, smartAccount, onLog } = options
 
   const log = (message: string) => {
     onLog?.(message)
