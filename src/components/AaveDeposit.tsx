@@ -8,6 +8,20 @@ import { BalanceGrid } from '@/components/BalanceCard'
 import { ASSETS_META } from '@/common/assetsMeta'
 import { UI } from '@/common/uiText'
 import { etherscanTx } from '@/common/urls'
+import { DollarIcon, CircleIcon, LinkIcon, LightningIcon } from '@/common/icons'
+
+/**
+ * 根据 iconName 返回对应的图标组件
+ */
+function getIconComponent(iconName: string) {
+  const iconMap: Record<string, React.FC<{ className?: string }>> = {
+    DollarIcon,
+    CircleIcon,
+    LinkIcon,
+    LightningIcon,
+  }
+  return iconMap[iconName] || DollarIcon
+}
 
 /**
  * AaveDeposit - 简洁的稳定币充值组件
@@ -171,7 +185,6 @@ export function AaveDeposit() {
                 label: 'USDC',
                 decimals: 6,
                 balance: aaUsdc ?? 0n,
-                icon: '💵',
                 description: 'USD Coin',
               },
               {
@@ -179,7 +192,6 @@ export function AaveDeposit() {
                 label: 'DAI',
                 decimals: 18,
                 balance: aaDai ?? 0n,
-                icon: '💰',
                 description: 'Dai Stablecoin',
               },
               {
@@ -187,7 +199,6 @@ export function AaveDeposit() {
                 label: 'LINK',
                 decimals: 18,
                 balance: aaLink ?? 0n,
-                icon: '🔗',
                 description: 'Chainlink',
               },
               {
@@ -195,7 +206,6 @@ export function AaveDeposit() {
                 label: 'ETH',
                 decimals: 18,
                 balance: aaEth ?? 0n,
-                icon: '⚡',
                 description: 'Ethereum',
               },
             ]}
@@ -230,28 +240,33 @@ export function AaveDeposit() {
             <div className="space-y-3">
               <label className="block text-sm font-semibold text-gray-100">选择充值代币</label>
               <div className="grid grid-cols-4 gap-3">
-                {assetMeta.map(({ id: token, balance, decimals, icon, bgColor }) => (
-                  <button
-                    key={token}
-                    onClick={() => setSelectedToken(token as typeof selectedToken)}
-                    disabled={isDepositing}
-                    className={`p-4 rounded-xl border-2 transition-all ${
-                      selectedToken === token
-                        ? 'border-blue-500 bg-blue-900/30 scale-105'
-                        : 'border-gray-700 bg-gray-800 hover:border-gray-600'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 ${bgColor} rounded-full flex items-center justify-center text-xl`}>{icon}</div>
-                      <div className="text-left">
-                        <div className={`font-semibold ${selectedToken === token ? 'text-blue-400' : 'text-gray-100'}`}>{token}</div>
-                        <div className="text-xs text-gray-400">
-                          {balance != null ? parseFloat(formatUnits(balance, decimals)).toFixed(decimals === 6 ? 2 : 4) : '--'}
+                {assetMeta.map(({ id: token, balance, decimals, iconName, bgColor }) => {
+                  const IconComponent = getIconComponent(iconName)
+                  return (
+                    <button
+                      key={token}
+                      onClick={() => setSelectedToken(token as typeof selectedToken)}
+                      disabled={isDepositing}
+                      className={`p-4 rounded-xl border-2 transition-all ${
+                        selectedToken === token
+                          ? 'border-blue-500 bg-blue-900/30 scale-105'
+                          : 'border-gray-700 bg-gray-800 hover:border-gray-600'
+                      } disabled:opacity-50 disabled:cursor-not-allowed`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className={`w-10 h-10 ${bgColor} rounded-full flex items-center justify-center text-xl`}>
+                          <IconComponent className="h-6 w-6" />
+                        </div>
+                        <div className="text-left">
+                          <div className={`font-semibold ${selectedToken === token ? 'text-blue-400' : 'text-gray-100'}`}>{token}</div>
+                          <div className="text-xs text-gray-400">
+                            {balance != null ? parseFloat(formatUnits(balance, decimals)).toFixed(decimals === 6 ? 2 : 4) : '--'}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </button>
-                ))}
+                    </button>
+                  )
+                })}
               </div>
             </div>
 

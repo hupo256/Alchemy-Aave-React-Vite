@@ -395,7 +395,7 @@ export function Account() {
             </div>
             <div className="justify-self-end">
               <div
-                className={`px-4 py-2 rounded-full text-sm  font-semibold ${healthFactorStatus.bgColor} ${
+                className={`px-4 py-2 text-center rounded-full text-sm  font-semibold ${healthFactorStatus.bgColor} ${
                   healthFactorStatus.color
                 } border ${healthFactorStatus.color.replace('text-', 'border-')}`}
               >

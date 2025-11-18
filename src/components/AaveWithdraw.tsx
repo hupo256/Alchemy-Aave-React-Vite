@@ -5,6 +5,9 @@ import { createAASmartAccount, sendUserOperation, waitForUserOperation } from '@
 import { createAaveWithdrawCall } from '@/lib/aave'
 import { useAaAddress, useAaveLinkBalance, useAaveDaiBalance, useAaveWethBalance, useATokenBalance } from '@/lib/queries'
 import { USDC_ADDRESS, DAI_ADDRESS, LINK_ADDRESS, WETH_ADDRESS } from '@/config/constants'
+import { AssetSelector } from '@/components/AssetSelector'
+import { UI } from '@/common/uiText'
+import { etherscanTx } from '@/common/urls'
 
 export function AaveWithdraw() {
   const { address: eoaAddress, isConnected } = useAccount()
@@ -136,40 +139,19 @@ export function AaveWithdraw() {
         {isConnected && (
           <div className="space-y-5">
             {/* 代币选择 */}
-            <div className="space-y-3">
-              <label className="block text-sm font-semibold text-gray-100">选择提现资产</label>
-              <div className="grid grid-cols-4 gap-3">
-                {[
-                  { token: 'USDC' as const, balance: aUsdcBalance, decimals: 6, bgColor: 'bg-blue-100' },
-                  { token: 'DAI' as const, balance: aDaiBalance, decimals: 18, bgColor: 'bg-yellow-100' },
-                  { token: 'LINK' as const, balance: aLinkBalance, decimals: 18, bgColor: 'bg-blue-200' },
-                  { token: 'WETH' as const, balance: aWethBalance, decimals: 18, bgColor: 'bg-purple-100' },
-                ].map(({ token, balance, decimals, bgColor }) => (
-                  <button
-                    key={token}
-                    onClick={() => setSelectedToken(token)}
-                    disabled={isWithdrawing}
-                    className={`p-4 rounded-xl border-2 transition-all ${
-                      selectedToken === token
-                        ? 'border-indigo-500 bg-indigo-900/30 scale-105'
-                        : 'border-gray-700 bg-gray-800 hover:border-gray-600'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 ${bgColor} rounded-full flex items-center justify-center font-semibold text-sm`}>
-                        {token}
-                      </div>
-                      <div className="text-left flex-1">
-                        <div className={`font-semibold ${selectedToken === token ? 'text-indigo-400' : 'text-gray-100'}`}>{token}</div>
-                        <div className="text-xs text-gray-400">
-                          可提: {balance != null ? parseFloat(formatUnits(balance, decimals)).toFixed(decimals === 6 ? 2 : 4) : '--'}
-                        </div>
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <AssetSelector
+              label="选择提现资产"
+              selectedToken={selectedToken}
+              onSelectToken={(token) => setSelectedToken(token as typeof selectedToken)}
+              assets={[
+                { id: 'USDC', label: 'USDC', balance: aUsdcBalance, decimals: 6, bgColor: 'bg-blue-100' },
+                { id: 'DAI', label: 'DAI', balance: aDaiBalance, decimals: 18, bgColor: 'bg-yellow-100' },
+                { id: 'LINK', label: 'LINK', balance: aLinkBalance, decimals: 18, bgColor: 'bg-blue-200' },
+                { id: 'WETH', label: 'WETH', balance: aWethBalance, decimals: 18, bgColor: 'bg-purple-100' },
+              ]}
+              disabled={isWithdrawing}
+              colorScheme="indigo"
+            />
 
             {/* 提现金额输入 */}
             <div className="flex items-start justify-between space-y-6 gap-4">

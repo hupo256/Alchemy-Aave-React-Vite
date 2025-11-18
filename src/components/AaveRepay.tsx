@@ -19,6 +19,7 @@ import { getBalance } from '@/lib/balance'
 import { buildApproveCall } from '@/lib/erc20'
 import { UI } from '@/common/uiText'
 import { etherscanTx } from '@/common/urls'
+import { AssetSelector } from '@/components/AssetSelector'
 
 /**
  * AaveRepay - Aave 还款组件
@@ -230,43 +231,20 @@ export function AaveRepay() {
         {isConnected && (
           <div className="space-y-5">
             {/* 代币选择 */}
-            <div className="space-y-3">
-              <label className="block text-sm font-semibold text-gray-100">选择还款资产</label>
-              <div className="grid grid-cols-4 gap-3">
-                {[
-                  { token: 'USDC' as const, balance: aaUsdc, debt: debtUsdc, decimals: 6, bgColor: 'bg-blue-100' },
-                  { token: 'DAI' as const, balance: aaDai, debt: debtDai, decimals: 18, bgColor: 'bg-yellow-100' },
-                  { token: 'LINK' as const, balance: aaLink, debt: debtLink, decimals: 18, bgColor: 'bg-blue-200' },
-                  { token: 'WETH' as const, balance: aaWeth, debt: debtWeth, decimals: 18, bgColor: 'bg-purple-100' },
-                ].map(({ token, balance, debt, decimals, bgColor }) => (
-                  <button
-                    key={token}
-                    onClick={() => setSelectedToken(token)}
-                    disabled={isRepaying}
-                    className={`p-4 rounded-xl border-2 transition-all ${
-                      selectedToken === token
-                        ? 'border-green-500 bg-green-900/30 scale-105'
-                        : 'border-gray-700 bg-gray-800 hover:border-gray-600'
-                    } disabled:opacity-50 disabled:cursor-not-allowed`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className={`w-10 h-10 ${bgColor} rounded-full flex items-center justify-center font-semibold text-sm`}>
-                        {token}
-                      </div>
-                      <div className="text-left flex-1">
-                        <div className={`font-semibold ${selectedToken === token ? 'text-green-400' : 'text-gray-100'}`}>{token}</div>
-                        <div className="text-xs text-gray-400">
-                          余额: {balance != null ? parseFloat(formatUnits(balance, decimals)).toFixed(decimals === 6 ? 2 : 4) : '--'}
-                        </div>
-                        <div className="text-xs font-semibold text-red-600">
-                          债务: {debt != null ? parseFloat(formatUnits(debt, decimals)).toFixed(decimals === 6 ? 2 : 4) : '0.00'}
-                        </div>
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
+            <AssetSelector
+              label="选择还款资产"
+              selectedToken={selectedToken}
+              onSelectToken={(token) => setSelectedToken(token as typeof selectedToken)}
+              assets={[
+                { id: 'USDC', label: 'USDC', balance: aaUsdc, debt: debtUsdc, decimals: 6, bgColor: 'bg-blue-100' },
+                { id: 'DAI', label: 'DAI', balance: aaDai, debt: debtDai, decimals: 18, bgColor: 'bg-yellow-100' },
+                { id: 'LINK', label: 'LINK', balance: aaLink, debt: debtLink, decimals: 18, bgColor: 'bg-blue-200' },
+                { id: 'WETH', label: 'WETH', balance: aaWeth, debt: debtWeth, decimals: 18, bgColor: 'bg-purple-100' },
+              ]}
+              disabled={isRepaying}
+              colorScheme="green"
+              showDebt={true}
+            />
 
             {/* 还款金额输入 */}
             <div className="flex items-start justify-between space-y-6 gap-4">

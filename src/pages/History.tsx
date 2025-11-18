@@ -98,7 +98,7 @@ export default function HistoryPage() {
               加载中...
             </>
           ) : (
-            <>🔄 刷新数据</>
+            <>刷新数据</>
           )}
         </button>
       </div>
