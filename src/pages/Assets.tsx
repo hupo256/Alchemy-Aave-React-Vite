@@ -363,7 +363,7 @@ export default function AssetsPage() {
             const hasBalance = balance > 0
 
             return (
-              <div key={asset.symbol} className="bg-[#1a1f2e] rounded-xl border border-gray-800 p-6 transition-all hover:border-blue-500">
+              <div key={asset.symbol} className="bg-[#1a1f2e] rounded-xl border border-gray-800 p-4 transition-all hover:border-blue-500">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3">
                     <div

@@ -285,6 +285,13 @@ const total = useMemo(() => calculate(data), [data])
 const onClick = useCallback(() => handle(), [handle])
 ```
 
+### 历史记录请求策略
+
+- `src/lib/history.ts` 的 `fetchAaveHistory` 会以 `900` 个区块为一个 chunk（`LOG_BLOCK_LIMIT`），依次请求 `eth_getLogs`，并在同一 chunk 内只发起一次 RPC 调用，从而避免 thirdweb 返回 `-32005 Log response size exceeded`。
+- `decodeAaveLogMeta` 负责在前端过滤出与当前账号相关的事件，再由 `hydrateTimestamps` 批量拉取缺失的区块时间戳并写入 `blockTimestampCache`，最大限度减少 `eth_getBlockByNumber` 次数。
+- `/history` 路由采用 React Query + 客户端分页。可在 `src/pages/History.tsx` 修改 `PAGE_SIZE` 或 `LOG_BLOCK_LIMIT`/`MAX_CHUNKS` 常量以平衡“加载范围”与“请求数量”。
+- 调试建议：在 Network 面板中观察 `history.ts:239` 触发的 `eth_getLogs` 请求，并确认单次响应不会超过 ~6KB；如出现 429，可暂时提高 `staleTime` 或减少 `TARGET_EVENT_COUNT`。
+
 ## 部署
 
 ### Vercel

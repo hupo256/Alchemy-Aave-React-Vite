@@ -236,6 +236,30 @@ parseAmount('10.5', 6)
 
 ---
 
+### 自定义 Hooks
+
+#### `useAaveHistory`
+
+来源：`src/lib/history.ts`。
+
+```typescript
+const {
+  data: history = [],
+  isFetching,
+  refetch,
+  dataUpdatedAt,
+} = useAaveHistory(smartAccountAddress)
+```
+
+- **参数**：`smartAccountAddress?: 0x...`。当地址为空时，hook 返回空数组且不会触发 RPC。
+- **返回值**：`ParsedEvent[]` 的 React Query 结果，包含 `type`, `asset`, `amount`, `txHash`, `timestamp`, `status`, `participants` 等字段。
+- **特性**：
+  - `staleTime = 5min`，禁用窗口聚焦/挂载自动刷新，避免频繁打 RPC。
+  - 内置 `LOG_BLOCK_LIMIT = 900`、区块缓存与批量 `eth_getBlockByNumber`，可以绕过 `-32005 Log response size exceeded`。
+- **用法**：`/history` 页面结合 `useMemo` 做客户端分页，`refetch()` 用作“刷新数据”按钮；如需更多记录，可在 `history.ts` 中调整 `TARGET_EVENT_COUNT` 和 `MAX_CHUNKS`。
+
+---
+
 ## 常量（`src/config/constants.ts`）
 
 ```typescript

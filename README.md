@@ -17,7 +17,7 @@
 - **首页** - 功能导航和项目介绍
 - **充值/借贷** - Aave 协议操作（存款、借贷、还款、提现）
 - **资产** - 钱包余额和 Aave 头寸查看
-- **历史** - 交易记录和事件日志
+- **历史** - 交易记录、事件日志与分页浏览
 - **账户** - EOA/AA 地址管理和余额查看
 
 ## 🚀 快速开始
@@ -57,6 +57,8 @@ pnpm dev
 ```
 
 访问 http://localhost:5173
+
+> 🔎 提示：`/history` 路由默认每页展示 10 条记录，可在 `src/pages/History.tsx` 中调整 `PAGE_SIZE`。
 
 ### 构建生产版本
 
@@ -104,6 +106,13 @@ src/
 └── types/              # TypeScript 类型
     └── index.ts
 ```
+
+## 🕒 历史记录与性能优化
+
+- `src/lib/history.ts` 中的 `fetchAaveHistory` 会按区块段调用 `eth_getLogs`，单个请求最多扫描 `900` 个区块以规避 thirdweb RPC 的 “Log response size exceeded” 限制。
+- 日志会在本地解码并按账户过滤，同一交易只解析一次；随后由 `hydrateTimestamps` 统一批量读取区块时间戳并写入缓存，避免频繁 `eth_getBlockByNumber`。
+- `/history` 页面基于 `useAaveHistory` 和客户端分页（默认 10 条/页），筛选器与分页状态联动，刷新按钮会复用 React Query，减少无意义重复请求。
+- 如需调整策略，可在 `HistoryPage` 中修改 `PAGE_SIZE`，或在 `history.ts` 中调整 `LOG_BLOCK_LIMIT`、`MAX_CHUNKS` 等常量。
 
 ## 🛠️ 技术栈
 
@@ -163,9 +172,6 @@ pnpm preview            # 预览生产构建
 pnpm lint               # ESLint 检查
 pnpm type-check         # TypeScript 类型检查
 
-# Foundry 合约测试
-forge test              # 运行合约测试
-forge test --fork-url <RPC_URL>  # Fork 测试
 ```
 
 ## 🤝 贡献指南

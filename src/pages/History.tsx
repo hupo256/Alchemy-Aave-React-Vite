@@ -1,9 +1,9 @@
 import { useAccount } from 'wagmi'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { UI } from '@/common/uiText'
 import { etherscanTx } from '@/common/urls'
 import { useAaAddress } from '@/lib/queries'
-import { fetchAaveHistory, type ParsedEvent } from '@/lib/history'
+import { useAaveHistory } from '@/lib/history'
 
 /**
  * History Page - 操作历史（简约表格样式）
@@ -12,34 +12,34 @@ export default function HistoryPage() {
   const { address: eoaAddress, isConnected } = useAccount()
   const { data: scaAddress } = useAaAddress(isConnected && eoaAddress ? (eoaAddress as `0x${string}`) : undefined)
   const [filterType, setFilterType] = useState<'all' | 'deposit' | 'borrow' | 'withdraw' | 'repay'>('all')
-  const [dataList, setDataList] = useState<ParsedEvent[]>([])
-  const [isLoading, setIsLoading] = useState(false)
-  const [lastFetchTime, setLastFetchTime] = useState<Date | null>(null)
+  const [page, setPage] = useState(1)
+  const PAGE_SIZE = 10
+  const {
+    data: historyData = [],
+    isFetching,
+    refetch,
+    dataUpdatedAt,
+    isFetched,
+  } = useAaveHistory(scaAddress ? (scaAddress as `0x${string}`) : undefined)
+  const lastFetchTime = dataUpdatedAt ? new Date(dataUpdatedAt) : null
 
-  // 手动刷新函数
-  const handleRefresh = async () => {
-    if (!scaAddress || isLoading) return
-
-    setIsLoading(true)
-    try {
-      const events = await fetchAaveHistory(scaAddress as `0x${string}`)
-      setDataList(events)
-      setLastFetchTime(new Date())
-    } catch (error) {
-      console.error('Error fetching Aave history:', error)
-    } finally {
-      setIsLoading(false)
-    }
+  const handleRefresh = () => {
+    if (!scaAddress || isFetching) return
+    refetch()
   }
 
-  // 仅在首次加载时自动获取一次
-  useEffect(() => {
-    if (!scaAddress || dataList.length > 0) return
-    handleRefresh()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scaAddress])
+  const filteredHistory = useMemo(
+    () => (filterType === 'all' ? historyData : historyData.filter((item) => item.type === filterType)),
+    [filterType, historyData]
+  )
 
-  const filteredHistory = filterType === 'all' ? dataList : dataList.filter((item) => item.type === filterType)
+  // 过滤条件或数据变化时自动回到第一页，避免在渲染期间直接 setState 造成死循环
+  useEffect(() => {
+    setPage(1)
+  }, [filterType, historyData.length])
+
+  const totalPages = Math.max(1, Math.ceil(filteredHistory.length / PAGE_SIZE))
+  const pagedHistory = useMemo(() => filteredHistory.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE), [filteredHistory, page])
 
   const getTypeLabel = (type: string) => {
     const labels = {
@@ -75,17 +75,17 @@ export default function HistoryPage() {
     <div className="max-w-6xl mx-auto px-4 space-y-6">
       {/* 页面标题 */}
       <div className="flex items-center justify-between">
-        <div>
+        <div className="h-[84px]">
           <h1 className="text-3xl font-bold text-gray-100">操作历史</h1>
           <p className="text-gray-400 mt-1">查看所有充值、借贷等操作记录</p>
           {lastFetchTime && <p className="text-xs text-gray-400 mt-1">最后更新: {lastFetchTime.toLocaleTimeString()}</p>}
         </div>
         <button
           onClick={handleRefresh}
-          disabled={isLoading}
+          disabled={isFetching || !scaAddress}
           className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white rounded-lg text-sm transition-colors flex items-center gap-2"
         >
-          {isLoading ? (
+          {isFetching ? (
             <>
               <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
@@ -101,6 +101,29 @@ export default function HistoryPage() {
             <>刷新数据</>
           )}
         </button>
+      </div>
+
+      {/* 操作统计 */}
+      <div className="bg-[#1a1f2e] rounded-lg border border-gray-800 p-6">
+        <h3 className="text-sm font-semibold text-gray-300 mb-4">操作统计</h3>
+        <div className="grid grid-cols-4 gap-4">
+          <div className="text-center">
+            <p className="text-2xl font-bold text-gray-100">{historyData.length}</p>
+            <p className="text-sm text-gray-400 mt-1">总操作数</p>
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-bold text-green-400">{filteredHistory.filter((h) => h.type === 'deposit').length}</p>
+            <p className="text-sm text-gray-400 mt-1">充值次数</p>
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-bold text-orange-400">{filteredHistory.filter((h) => h.type === 'borrow').length}</p>
+            <p className="text-sm text-gray-400 mt-1">借贷次数</p>
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-bold text-purple-400">{filteredHistory.filter((h) => h.status === 'success').length}</p>
+            <p className="text-sm text-gray-400 mt-1">成功次数</p>
+          </div>
+        </div>
       </div>
 
       {/* 筛选器 */}
@@ -132,35 +155,12 @@ export default function HistoryPage() {
         </div>
       </div>
 
-      {/* 操作统计 */}
-      <div className="bg-[#1a1f2e] rounded-lg border border-gray-800 p-6">
-        <h3 className="text-sm font-semibold text-gray-300 mb-4">操作统计</h3>
-        <div className="grid grid-cols-4 gap-4">
-          <div className="text-center">
-            <p className="text-2xl font-bold text-gray-100">{dataList.length}</p>
-            <p className="text-sm text-gray-400 mt-1">总操作数</p>
-          </div>
-          <div className="text-center">
-            <p className="text-2xl font-bold text-green-400">{filteredHistory.filter((h) => h.type === 'deposit').length}</p>
-            <p className="text-sm text-gray-400 mt-1">充值次数</p>
-          </div>
-          <div className="text-center">
-            <p className="text-2xl font-bold text-orange-400">{filteredHistory.filter((h) => h.type === 'borrow').length}</p>
-            <p className="text-sm text-gray-400 mt-1">借贷次数</p>
-          </div>
-          <div className="text-center">
-            <p className="text-2xl font-bold text-purple-400">{filteredHistory.filter((h) => h.status === 'success').length}</p>
-            <p className="text-sm text-gray-400 mt-1">成功次数</p>
-          </div>
-        </div>
-      </div>
-
       {/* 历史记录表格 */}
       <div className="bg-[#1a1f2e] rounded-lg border border-gray-800 overflow-hidden">
         {filteredHistory.length === 0 ? (
           <div className="p-12 text-center">
-            <h3 className="text-xl font-semibold text-gray-100 mb-2">暂无操作记录</h3>
-            <p className="text-gray-400">您还没有进行任何操作</p>
+            <h3 className="text-xl font-semibold text-gray-100 mb-2">{isFetching && !isFetched ? '加载中…' : '暂无操作记录'}</h3>
+            <p className="text-gray-400">{isFetching && !isFetched ? '正在获取历史记录，请稍候' : '您还没有进行任何操作'}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -176,7 +176,7 @@ export default function HistoryPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-800">
-                {filteredHistory.map((item, index) => (
+                {pagedHistory.map((item, index) => (
                   <tr key={item.id} className={index % 2 === 0 ? 'bg-[#1a1f2e]' : 'bg-gray-900/30'}>
                     <td className="p-3 py-4 whitespace-nowrap">
                       <span
@@ -231,6 +231,28 @@ export default function HistoryPage() {
                 ))}
               </tbody>
             </table>
+            {/* 分页器 */}
+            <div className="flex items-center justify-between px-4 py-3 border-t border-gray-800 bg-gray-900/40">
+              <div className="text-xs text-gray-400">
+                共 {filteredHistory.length} 条记录，每页 {PAGE_SIZE} 条，当前第 {page}/{totalPages} 页
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="px-3 py-1 rounded border border-gray-700 text-xs text-gray-200 disabled:text-gray-500 disabled:border-gray-700 hover:bg-gray-800"
+                >
+                  上一页
+                </button>
+                <button
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="px-3 py-1 rounded border border-gray-700 text-xs text-gray-200 disabled:text-gray-500 disabled:border-gray-700 hover:bg-gray-800"
+                >
+                  下一页
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>
