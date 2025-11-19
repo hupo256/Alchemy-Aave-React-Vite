@@ -1,5 +1,5 @@
 import { useAccount } from 'wagmi'
-import { useState } from 'react'
+import { useState, useMemo } from 'react'
 import { formatUnits, parseUnits, type Hash } from 'viem'
 import { createAASmartAccount, sendUserOperationWithFallback } from '@/lib/aa'
 import { createAaveWithdrawCall } from '@/lib/aave'
@@ -8,6 +8,7 @@ import { USDC_ADDRESS, DAI_ADDRESS, LINK_ADDRESS, WETH_ADDRESS } from '@/config/
 import { AssetSelector } from '@/components/AssetSelector'
 import { UI } from '@/common/uiText'
 import { etherscanTx } from '@/common/urls'
+import { WITHDRAW_ASSETS, getAssetSelectorConfig } from '@/common/assetConfigs'
 
 export function AaveWithdraw() {
   const { address: eoaAddress, isConnected } = useAccount()
@@ -26,6 +27,18 @@ export function AaveWithdraw() {
   const [error, setError] = useState<string | null>(null)
   const [statusLog, setStatusLog] = useState<string[]>([])
   const [selectedToken, setSelectedToken] = useState<'USDC' | 'DAI' | 'LINK' | 'WETH'>('USDC')
+
+  // 资产选择器配置
+  const assetSelectorAssets = useMemo(
+    () =>
+      getAssetSelectorConfig(WITHDRAW_ASSETS, {
+        usdc: aUsdcBalance,
+        dai: aDaiBalance,
+        link: aLinkBalance,
+        weth: aWethBalance,
+      }),
+    [aUsdcBalance, aDaiBalance, aLinkBalance, aWethBalance]
+  )
 
   // 获取当前选择的代币信息
   const currentTokenAddress =
@@ -144,12 +157,7 @@ export function AaveWithdraw() {
               label="选择提现资产"
               selectedToken={selectedToken}
               onSelectToken={(token) => setSelectedToken(token as typeof selectedToken)}
-              assets={[
-                { id: 'USDC', label: 'USDC', balance: aUsdcBalance, decimals: 6, bgColor: 'bg-blue-100' },
-                { id: 'DAI', label: 'DAI', balance: aDaiBalance, decimals: 18, bgColor: 'bg-yellow-100' },
-                { id: 'LINK', label: 'LINK', balance: aLinkBalance, decimals: 18, bgColor: 'bg-blue-200' },
-                { id: 'ETH', label: 'WETH', balance: aWethBalance, decimals: 18, bgColor: 'bg-purple-100' },
-              ]}
+              assets={assetSelectorAssets}
               disabled={isWithdrawing}
               colorScheme="indigo"
             />
@@ -265,36 +273,6 @@ export function AaveWithdraw() {
             </div>
           </div>
         )}
-      </div>
-
-      {/* 使用说明 */}
-      <div className="bg-gradient-to-br from-indigo-900/30 to-blue-900/30 border border-gray-800 rounded-xl p-6">
-        <div className="flex items-center gap-2 mb-3">
-          <span className="text-xl">💡</span>
-          <h3 className="font-semibold text-gray-100">提现说明</h3>
-        </div>
-        <ul className="text-sm text-gray-400 space-y-2">
-          <li className="flex items-start gap-2">
-            <span className="text-indigo-400 mt-0.5">•</span>
-            <span>从 Aave 提现资产会收回您的存款（aToken 自动销毁）</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-indigo-400 mt-0.5">•</span>
-            <span>提现金额包含您赚取的所有利息</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-indigo-400 mt-0.5">•</span>
-            <span>提现后资产将转入您的智能账户</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-indigo-400 mt-0.5">•</span>
-            <span>如果有未还清的债务，请确保提现后健康因子仍然安全（≥ 1.0）</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-indigo-400 mt-0.5">•</span>
-            <span>可以选择部分提现或全部提现</span>
-          </li>
-        </ul>
       </div>
     </div>
   )

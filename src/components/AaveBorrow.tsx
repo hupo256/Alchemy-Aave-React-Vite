@@ -1,5 +1,5 @@
 import { useAccount } from 'wagmi'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { parseUnits, formatUnits, type Hash } from 'viem'
 import { createAASmartAccount, sendUserOperationWithFallback } from '@/lib/aa'
 import { USDC_ADDRESS, DAI_ADDRESS, LINK_ADDRESS, WETH_ADDRESS, AAVE_V3_POOL_ADDRESS } from '@/config/constants'
@@ -11,6 +11,7 @@ import { UI } from '@/common/uiText'
 import { etherscanTx } from '@/common/urls'
 import { AssetSelector } from '@/components/AssetSelector'
 import { getHealthFactorStatus } from '@/lib/health'
+import { BORROW_ASSETS, getAssetSelectorConfig } from '@/common/assetConfigs'
 
 /**
  * AaveBorrow - Aave 借贷组件
@@ -45,6 +46,18 @@ export function AaveBorrow() {
         .catch(() => setAaWeth(null))
     }
   }, [scaAddress])
+
+  // 资产选择器配置
+  const assetSelectorAssets = useMemo(
+    () =>
+      getAssetSelectorConfig(BORROW_ASSETS, {
+        usdc: aaUsdc,
+        dai: aaDai,
+        link: aaLink,
+        weth: aaWeth,
+      }),
+    [aaUsdc, aaDai, aaLink, aaWeth]
+  )
 
   // 获取当前选择的代币信息
   const currentTokenAddress =
@@ -212,12 +225,7 @@ export function AaveBorrow() {
               label="选择借贷资产"
               selectedToken={selectedToken}
               onSelectToken={(token) => setSelectedToken(token as typeof selectedToken)}
-              assets={[
-                { id: 'USDC', label: 'USDC', balance: aaUsdc, decimals: 6, bgColor: 'bg-blue-100' },
-                { id: 'DAI', label: 'DAI', balance: aaDai, decimals: 18, bgColor: 'bg-yellow-100' },
-                { id: 'LINK', label: 'LINK', balance: aaLink, decimals: 18, bgColor: 'bg-blue-200' },
-                { id: 'ETH', label: 'WETH', balance: aaWeth, decimals: 18, bgColor: 'bg-purple-100' },
-              ]}
+              assets={assetSelectorAssets}
               disabled={isBorrowing}
               colorScheme="orange"
             />
@@ -328,36 +336,6 @@ export function AaveBorrow() {
             </div>
           </div>
         )}
-      </div>
-
-      {/* 使用说明 */}
-      <div className="bg-gradient-to-br from-orange-900/30 to-red-900/30 border border-gray-800 rounded-xl p-6">
-        <div className="flex items-center gap-2 mb-3">
-          <span className="text-xl">⚠️</span>
-          <h3 className="font-semibold text-gray-100">借贷说明</h3>
-        </div>
-        <ul className="text-sm text-gray-400 space-y-2">
-          <li className="flex items-start gap-2">
-            <span className="text-orange-400 mt-0.5">•</span>
-            <span>借贷前需要先存入资产作为抵押品（在上方「充值到 Aave」区域操作）</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-orange-500 mt-0.5">•</span>
-            <span>可借金额取决于您的抵押品价值和健康因子</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-orange-500 mt-0.5">•</span>
-            <span>借贷资产会直接转入您的智能账户钱包</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-orange-500 mt-0.5">•</span>
-            <span>借贷采用可变利率，利息会随时间累积</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-orange-500 mt-0.5">•</span>
-            <span>请注意维持健康因子 &gt; 1，否则可能被清算</span>
-          </li>
-        </ul>
       </div>
     </div>
   )

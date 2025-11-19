@@ -9,6 +9,7 @@ import { ASSETS_META } from '@/common/assetsMeta'
 import { UI } from '@/common/uiText'
 import { etherscanTx } from '@/common/urls'
 import { DollarIcon, CircleIcon, LinkIcon, LightningIcon } from '@/common/icons'
+import { getDepositBalanceGridAssets } from '@/common/assetConfigs'
 
 /**
  * 根据 iconName 返回对应的图标组件
@@ -179,36 +180,12 @@ export function AaveDeposit() {
 
           {/* 余额卡片网格 */}
           <BalanceGrid
-            assets={[
-              {
-                id: 'USDC',
-                label: 'USDC',
-                decimals: 6,
-                balance: aaUsdc ?? 0n,
-                description: 'USD Coin',
-              },
-              {
-                id: 'DAI',
-                label: 'DAI',
-                decimals: 18,
-                balance: aaDai ?? 0n,
-                description: 'Dai Stablecoin',
-              },
-              {
-                id: 'LINK',
-                label: 'LINK',
-                decimals: 18,
-                balance: aaLink ?? 0n,
-                description: 'Chainlink',
-              },
-              {
-                id: 'ETH',
-                label: 'ETH',
-                decimals: 18,
-                balance: aaEth ?? 0n,
-                description: 'Ethereum',
-              },
-            ]}
+            assets={getDepositBalanceGridAssets({
+              usdc: aaUsdc,
+              dai: aaDai,
+              link: aaLink,
+              eth: aaEth,
+            })}
           />
         </div>
       )}
@@ -383,36 +360,6 @@ export function AaveDeposit() {
             </div>
           </div>
         )}
-      </div>
-
-      {/* 使用说明 */}
-      <div className="bg-gradient-to-br from-blue-900/30 to-indigo-900/30 border border-gray-800 rounded-xl p-6">
-        <div className="flex items-center gap-2 mb-3">
-          <span className="text-xl">💡</span>
-          <h3 className="font-semibold text-gray-100">使用说明</h3>
-        </div>
-        <ul className="text-sm text-gray-400 space-y-2">
-          <li className="flex items-start gap-2">
-            <span className="text-blue-400 mt-0.5">•</span>
-            <span>选择要充值的代币：USDC、DAI 或 LINK（推荐 LINK，Supply Cap 更宽松）</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-blue-500 mt-0.5">•</span>
-            <span>输入充值金额，可点击"最大"按钮使用全部余额</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-blue-500 mt-0.5">•</span>
-            <span>使用 Alchemy Paymaster 赞助 Gas，无需支付手续费</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-blue-500 mt-0.5">•</span>
-            <span>如果某个代币 Supply Cap 已满，请切换到其他代币（LINK 通常可用）</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-blue-500 mt-0.5">•</span>
-            <span>交易分为两步：授权代币和存入 Aave Protocol</span>
-          </li>
-        </ul>
       </div>
     </div>
   )

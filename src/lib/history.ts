@@ -81,9 +81,19 @@ function isRateLimitError(err: unknown): boolean {
   return false
 }
 
-async function parseAaveLog(log: Log): Promise<ParsedEvent | null> {
+type DecodedAaveEvent = {
+  id: string
+  type: ParsedEvent['type']
+  asset: string
+  amount: string
+  txHash: `0x${string}`
+  participants: Array<`0x${string}`>
+  blockNumber?: bigint
+  blockHash?: `0x${string}`
+}
+
+function decodeAaveLogMeta(log: Log): DecodedAaveEvent | null {
   try {
-    // 更健壮：不依赖预计算的 topic 常量，逐个尝试解码
     const nameMap: { [K in keyof typeof AAVE_EVENTS]: ParsedEvent['type'] } = {
       Supply: 'deposit',
       Borrow: 'borrow',
@@ -105,25 +115,8 @@ async function parseAaveLog(log: Log): Promise<ParsedEvent | null> {
     }
 
     const decoded = tryDecode('Supply') || tryDecode('Borrow') || tryDecode('Repay') || tryDecode('Withdraw')
-
     if (!decoded) {
       return null
-    }
-
-    // 优先使用 blockNumber 缓存，减少对 RPC 的调用频率
-    let blockTimestamp: number | undefined = undefined
-    const bn = (log as unknown as { blockNumber?: bigint }).blockNumber
-    if (typeof bn === 'bigint') {
-      if (blockTimestampCache.has(bn)) {
-        blockTimestamp = blockTimestampCache.get(bn)
-      } else {
-        const b = await publicClient.getBlock({ blockNumber: bn })
-        blockTimestamp = Number(b.timestamp)
-        blockTimestampCache.set(bn, blockTimestamp)
-      }
-    } else if (log.blockHash) {
-      const b = await publicClient.getBlock({ blockHash: log.blockHash })
-      blockTimestamp = Number(b.timestamp)
     }
 
     const tokenInfo = TOKEN_SYMBOLS[decoded.args.reserve.toLowerCase()]
@@ -133,7 +126,6 @@ async function parseAaveLog(log: Log): Promise<ParsedEvent | null> {
     }
 
     const amount = formatUnits(decoded.args.amount, tokenInfo.decimals)
-
     const participants: Array<`0x${string}`> = []
     if (decoded.args.user) participants.push(decoded.args.user)
     if (decoded.args.onBehalfOf) participants.push(decoded.args.onBehalfOf)
@@ -145,10 +137,10 @@ async function parseAaveLog(log: Log): Promise<ParsedEvent | null> {
       type: decoded.eventName.toLowerCase() as ParsedEvent['type'],
       asset: tokenInfo.symbol,
       amount,
-      txHash: log.transactionHash || '0x0',
-      timestamp: blockTimestamp ? new Date(blockTimestamp * 1000) : new Date(),
-      status: 'success',
+      txHash: (log.transactionHash ?? '0x0') as `0x${string}`,
       participants,
+      blockNumber: (log as unknown as { blockNumber?: bigint }).blockNumber,
+      blockHash: (log.blockHash ?? undefined) as `0x${string}` | undefined,
     }
   } catch (error) {
     console.error('解析事件失败:', error)
@@ -156,102 +148,145 @@ async function parseAaveLog(log: Log): Promise<ParsedEvent | null> {
   }
 }
 
+async function hydrateTimestamps(events: DecodedAaveEvent[]): Promise<ParsedEvent[]> {
+  const blockNumbersToFetch = new Set<bigint>()
+  for (const event of events) {
+    if (typeof event.blockNumber === 'bigint' && !blockTimestampCache.has(event.blockNumber)) {
+      blockNumbersToFetch.add(event.blockNumber)
+    }
+  }
+
+  await Promise.all(
+    Array.from(blockNumbersToFetch).map(async (bn) => {
+      const block = await publicClient.getBlock({ blockNumber: bn })
+      blockTimestampCache.set(bn, Number(block.timestamp))
+    })
+  )
+
+  return Promise.all(
+    events.map(async (event) => {
+      let timestamp: number | undefined
+      if (typeof event.blockNumber === 'bigint' && blockTimestampCache.has(event.blockNumber)) {
+        timestamp = blockTimestampCache.get(event.blockNumber)
+      } else if (event.blockHash) {
+        const block = await publicClient.getBlock({ blockHash: event.blockHash })
+        timestamp = Number(block.timestamp)
+      }
+
+      return {
+        id: event.id,
+        type: event.type,
+        asset: event.asset,
+        amount: event.amount,
+        txHash: event.txHash,
+        timestamp: timestamp ? new Date(timestamp * 1000) : new Date(),
+        status: 'success' as const,
+        participants: event.participants,
+      }
+    })
+  )
+}
+
+const LOG_BLOCK_LIMIT = 900n
+
+function isLogSizeExceededError(err: unknown): boolean {
+  try {
+    if (!err) return false
+    if (typeof err === 'object' && err !== null) {
+      const anyErr = err as Record<string, unknown>
+      if (typeof anyErr.message === 'string' && anyErr.message.includes('Log response size exceeded')) {
+        return true
+      }
+      if (anyErr.error && typeof anyErr.error === 'object') {
+        const errorObj = anyErr.error as Record<string, unknown>
+        if (errorObj.code === -32005) return true
+        if (typeof errorObj.message === 'string' && errorObj.message.includes('Log response size exceeded')) return true
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return false
+}
+
 export async function fetchAaveHistory(accountAddress: `0x${string}`): Promise<ParsedEvent[]> {
   try {
-    // 扫描策略：扩大每个 chunk 范围，减少 chunk 数量，从而降低 RPC 请求频率并覆盖更久历史
-    const MAX_BLOCK_SPAN = 10000n
-    const MAX_CHUNKS = 12
+    // 每个 chunk 最大跨度受 RPC 限制（thirdweb 约 1000 blocks）
+    const MAX_BLOCK_SPAN = LOG_BLOCK_LIMIT
+    const MAX_CHUNKS = 80
     const TARGET_EVENT_COUNT = 300
     const MAX_EMPTY_CHUNKS = 4
 
     const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
     const latest = await publicClient.getBlockNumber()
 
-    type EventArgs = Partial<{
-      reserve: `0x${string}`
-      user: `0x${string}`
-      onBehalfOf: `0x${string}`
-      repayer: `0x${string}`
-      to: `0x${string}`
-    }>
-    type EventConfig = { key: keyof typeof AAVE_EVENTS; argsList: EventArgs[] }
-
-    const eventConfigs: EventConfig[] = [
-      { key: 'Supply', argsList: [] },
-      { key: 'Borrow', argsList: [] },
-      { key: 'Repay', argsList: [] },
-      { key: 'Withdraw', argsList: [] },
-    ]
-
     const seen = new Set<string>()
-    const collected: Log[] = []
+    const collected: DecodedAaveEvent[] = []
 
     let chunksProcessed = 0
     let end = latest
     let emptyChunks = 0
 
     while (end >= 0n && chunksProcessed < MAX_CHUNKS) {
-      const start = end >= MAX_BLOCK_SPAN ? end - MAX_BLOCK_SPAN : 0n
+      const start = end >= MAX_BLOCK_SPAN ? end - MAX_BLOCK_SPAN + 1n : 0n
       const beforeChunk = collected.length
 
-      // 对每种事件类型每个 chunk 仅请求一次日志，随后根据 decoded args 进行 accountAddress 过滤，减少请求次数
-      for (const config of eventConfigs) {
-        let attempts = 0
-        while (attempts < 5) {
-          try {
-            const chunkLogs = await publicClient.getLogs({
-              address: AAVE_V3_POOL_ADDRESS as `0x${string}`,
-              event: AAVE_EVENTS[config.key],
-              fromBlock: start,
-              toBlock: end,
-            })
+      const acct = accountAddress.toLowerCase()
+      let attempts = 0
 
-            for (const log of chunkLogs) {
-              // 仅在解码后检查是否与 accountAddress 相关，减少按 args 的重复查询
-              const key = `${log.transactionHash}-${log.logIndex}`
-              if (seen.has(key)) continue
-              // 尝试快速解码并检查是否相关
-              const decoded = await parseAaveLog(log)
-              if (!decoded) continue
+      while (attempts < 5) {
+        try {
+          const chunkLogs = await publicClient.getLogs({
+            address: AAVE_V3_POOL_ADDRESS as `0x${string}`,
+            fromBlock: start,
+            toBlock: end,
+          })
 
-              // 只收集与该 accountAddress 相关的事件（通过 participants 过滤）
-              const acct = accountAddress.toLowerCase()
-              const related = decoded.participants && decoded.participants.some((p) => p.toLowerCase() === acct)
-              if (related) {
-                seen.add(key)
-                collected.push(log)
-              }
-            }
+          for (const log of chunkLogs) {
+            const key = `${log.transactionHash}-${log.logIndex}`
+            if (seen.has(key)) continue
 
-            break
-          } catch (err) {
-            attempts += 1
-            // 如果是 429，指数退避等待更久
-            if (isRateLimitError(err)) {
-              const backoff = 500 * attempts * attempts
-              console.warn('Rate limited when fetching logs, backing off ms=', backoff, {
-                from: start.toString(),
-                to: end.toString(),
-                event: config.key,
-              })
-              await sleep(backoff)
-              continue
-            }
+            const decoded = decodeAaveLogMeta(log)
+            if (!decoded) continue
 
-            if (attempts >= 5) {
-              console.warn('getLogs failed after retries, skip chunk', {
-                event: config.key,
-                from: start.toString(),
-                to: end.toString(),
-                error: err,
-              })
-              break
-            }
-            await sleep(300 * attempts)
+            const related = decoded.participants.some((p) => p.toLowerCase() === acct)
+            if (!related) continue
+
+            seen.add(key)
+            collected.push(decoded)
           }
+
+          break
+        } catch (err) {
+          attempts += 1
+          if (isRateLimitError(err)) {
+            const backoff = 500 * attempts * attempts
+            console.warn('Rate limited when fetching logs, backing off ms=', backoff, {
+              from: start.toString(),
+              to: end.toString(),
+            })
+            await sleep(backoff)
+            continue
+          }
+
+          if (isLogSizeExceededError(err)) {
+            console.warn('Log response size exceeded even after limiting span, skip chunk', {
+              from: start.toString(),
+              to: end.toString(),
+            })
+            break
+          }
+
+          if (attempts >= 5) {
+            console.warn('getLogs failed after retries, skip chunk', {
+              from: start.toString(),
+              to: end.toString(),
+              error: err,
+            })
+            break
+          }
+          await sleep(300 * attempts)
         }
-        // 在不同事件间稍作延迟
-        await sleep(200)
       }
 
       if (start === 0n || collected.length >= TARGET_EVENT_COUNT) {
@@ -267,10 +302,10 @@ export async function fetchAaveHistory(accountAddress: `0x${string}`): Promise<P
       chunksProcessed += 1
     }
 
-    const events = await Promise.all(collected.map(parseAaveLog))
+    const events = await hydrateTimestamps(collected)
     console.log('[fetchAaveHistory ] Parsed Events:', events)
 
-    return events.filter((event): event is ParsedEvent => event !== null).sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+    return events.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
   } catch (error) {
     console.error('获取历史记录失败:', error)
     return []

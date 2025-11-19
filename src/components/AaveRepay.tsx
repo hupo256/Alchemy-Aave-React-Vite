@@ -1,5 +1,5 @@
 import { useAccount } from 'wagmi'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { parseUnits, formatUnits, type Hash } from 'viem'
 import { createAASmartAccount, sendUserOperationWithFallback } from '@/lib/aa'
 import { USDC_ADDRESS, DAI_ADDRESS, LINK_ADDRESS, WETH_ADDRESS, AAVE_V3_POOL_ADDRESS } from '@/config/constants'
@@ -20,6 +20,7 @@ import { buildApproveCall } from '@/lib/erc20'
 import { UI } from '@/common/uiText'
 import { etherscanTx } from '@/common/urls'
 import { AssetSelector } from '@/components/AssetSelector'
+import { REPAY_ASSETS, getAssetSelectorConfig } from '@/common/assetConfigs'
 
 /**
  * AaveRepay - Aave 还款组件
@@ -60,6 +61,27 @@ export function AaveRepay() {
         .catch(() => setAaWeth(null))
     }
   }, [scaAddress])
+
+  // 资产选择器配置
+  const assetSelectorAssets = useMemo(
+    () =>
+      getAssetSelectorConfig(
+        REPAY_ASSETS,
+        {
+          usdc: aaUsdc,
+          dai: aaDai,
+          link: aaLink,
+          weth: aaWeth,
+        },
+        {
+          usdc: debtUsdc,
+          dai: debtDai,
+          link: debtLink,
+          weth: debtWeth,
+        }
+      ),
+    [aaUsdc, aaDai, aaLink, aaWeth, debtUsdc, debtDai, debtLink, debtWeth]
+  )
 
   // 获取当前选择的代币信息
   const currentTokenAddress =
@@ -214,14 +236,10 @@ export function AaveRepay() {
               label="选择还款资产"
               selectedToken={selectedToken}
               onSelectToken={(token) => setSelectedToken(token as typeof selectedToken)}
-              assets={[
-                { id: 'USDC', label: 'USDC', balance: aaUsdc, debt: debtUsdc, decimals: 6, bgColor: 'bg-blue-100' },
-                { id: 'DAI', label: 'DAI', balance: aaDai, debt: debtDai, decimals: 18, bgColor: 'bg-yellow-100' },
-                { id: 'LINK', label: 'LINK', balance: aaLink, debt: debtLink, decimals: 18, bgColor: 'bg-blue-200' },
-                { id: 'ETH', label: 'WETH', balance: aaWeth, debt: debtWeth, decimals: 18, bgColor: 'bg-purple-100' },
-              ]}
+              assets={assetSelectorAssets}
               disabled={isRepaying}
               colorScheme="green"
+              showDebt={true}
               showDebt={true}
             />
 
@@ -341,36 +359,6 @@ export function AaveRepay() {
             </div>
           </div>
         )}
-      </div>
-
-      {/* 使用说明 */}
-      <div className="bg-gradient-to-br from-green-900/30 to-emerald-900/30 border border-gray-800 rounded-xl p-6">
-        <div className="flex items-center gap-2 mb-3">
-          <span className="text-xl">💡</span>
-          <h3 className="font-semibold text-gray-100">还款说明</h3>
-        </div>
-        <ul className="text-sm text-gray-400 space-y-2">
-          <li className="flex items-start gap-2">
-            <span className="text-green-400 mt-0.5">•</span>
-            <span>还款前请确保智能账户有足够的代币余额</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-green-500 mt-0.5">•</span>
-            <span>可以选择部分还款或全部还清</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-green-500 mt-0.5">•</span>
-            <span>还款会立即提升您的健康因子</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-green-500 mt-0.5">•</span>
-            <span>债务包含累积的利息，实际还款金额可能略高于初始借款</span>
-          </li>
-          <li className="flex items-start gap-2">
-            <span className="text-green-500 mt-0.5">•</span>
-            <span>全部还清后可以提取更多抵押品</span>
-          </li>
-        </ul>
       </div>
     </div>
   )

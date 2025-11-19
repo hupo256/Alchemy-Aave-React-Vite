@@ -53,18 +53,26 @@ cp .env.example .env
 
 ```
 src/
-├── components/       # React 组件
-│   ├── icons/       # 矢量图标
-│   └── Aave*.tsx    # Aave 操作组件
-├── pages/           # 路由页面
-├── config/          # 配置文件
-│   ├── assets.ts    # 资产配置（重要）
+├── common/          # 通用配置和数据（重要）
+│   ├── assetsMeta.ts        # 资产元数据（图标、描述等）
+│   ├── assetConfigs.ts      # 统一资产配置（余额网格、资产选择器等）
+│   ├── balanceGridConfig.ts # 余额网格配置（EOA/AA 余额显示）
+│   ├── icons.tsx            # 图标组件
+│   ├── uiText.ts            # UI 文本常量
+│   └── urls.ts              # URL 工具函数
+├── components/     # React 组件
+│   ├── Aave*.tsx   # Aave 操作组件
+│   ├── BalanceCard.tsx      # 余额卡片
+│   └── BalanceGridItem.tsx  # 余额网格组件
+├── pages/          # 路由页面
+├── config/         # 配置文件
+│   ├── assets.ts   # 资产配置（地址、价格等）
 │   └── constants.ts # 合约地址
-├── lib/             # 业务逻辑
-│   ├── aa.ts        # AA 账户
-│   ├── aave.ts      # Aave 交互
-│   └── queries.ts   # React Query hooks
-└── types/           # TypeScript 类型
+├── lib/            # 业务逻辑
+│   ├── aa.ts       # AA 账户
+│   ├── aave.ts     # Aave 交互
+│   └── queries.ts  # React Query hooks
+└── types/          # TypeScript 类型
 ```
 
 ## 开发工作流
@@ -136,11 +144,50 @@ import { RefreshIcon, DollarIcon } from '@/components/icons'
 
 ### 1. 使用资产配置
 
+项目中的资产配置分为多个层次，统一管理：
+
+**基础资产配置** (`config/assets.ts`)
 ```typescript
 import { ASSET_CONFIG, getAssetConfig } from '@/config/assets'
 
-// 获取配置
+// 获取基础配置（地址、价格、小数位等）
 const usdc = getAssetConfig('USDC')
+```
+
+**统一资产配置** (`common/assetConfigs.ts`)
+```typescript
+import { 
+  DEPOSIT_ASSETS, 
+  BORROW_ASSETS,
+  getDepositBalanceGridAssets,
+  getAssetSelectorConfig 
+} from '@/common/assetConfigs'
+
+// 获取充值页面的余额网格配置
+const balanceGridAssets = getDepositBalanceGridAssets({
+  usdc: aaUsdc,
+  dai: aaDai,
+  link: aaLink,
+  eth: aaEth,
+})
+
+// 获取资产选择器配置
+const selectorAssets = getAssetSelectorConfig(BORROW_ASSETS, {
+  usdc: aaUsdc,
+  dai: aaDai,
+  link: aaLink,
+  weth: aaWeth,
+})
+```
+
+**余额网格配置** (`common/balanceGridConfig.ts`)
+```typescript
+import { EOA_BALANCE_ASSETS, AA_BALANCE_ASSETS } from '@/common/balanceGridConfig'
+
+// 用于 Account 页面的余额网格显示
+const eoaAssets = EOA_BALANCE_ASSETS
+const aaAssets = AA_BALANCE_ASSETS
+```
 console.log(usdc.decimals) // 6
 console.log(usdc.address) // 0x...
 ```
@@ -210,7 +257,21 @@ pnpm dev
 
 4. 本地模拟 Paymaster 限流：可以在请求层或 Mock Provider 注入一个包含 `status: 429` 或 message 包含 `Policy` 的错误，验证回退逻辑是否触发。
 
-添加代币或修改行为：参考 `src/config/assets.ts` 与 `src/lib/aa.ts` 中的实现。
+添加代币或修改行为：
+
+1. **添加基础资产配置** (`src/config/assets.ts`)
+   - 添加代币地址、小数位、价格等信息
+
+2. **更新统一资产配置** (`src/common/assetConfigs.ts`)
+   - 更新相应的资产列表（如 `DEPOSIT_ASSETS`、`BORROW_ASSETS` 等）
+
+3. **更新余额网格配置** (`src/common/balanceGridConfig.ts`)
+   - 如需在 Account 页面显示，更新 `EOA_BALANCE_ASSETS` 或 `AA_BALANCE_ASSETS`
+
+4. **更新资产元数据** (`src/common/assetsMeta.ts`)
+   - 添加图标、描述等 UI 相关配置
+
+参考现有实现：`src/config/assets.ts`、`src/common/assetConfigs.ts`、`src/lib/aa.ts`
 
 ## 常见问题
 
@@ -227,8 +288,9 @@ pnpm dev
 **A:**
 
 1. 在 `config/constants.ts` 添加地址
-2. 在 `config/assets.ts` 添加配置
-3. 更新相关组件的代币列表
+2. 在 `config/assets.ts` 添加基础配置
+3. 在 `common/assetConfigs.ts` 更新相应的资产列表
+4. 如需在余额网格显示，更新 `common/balanceGridConfig.ts`
 
 ### Q: 健康因子显示错误？
 
@@ -254,7 +316,7 @@ chore: 构建/工具
 feat(aave): 添加提现功能
 fix(ui): 修复余额显示
 docs: 更新开发指南
-refactor: 提取共享资产配置
+refactor: 统一资产配置管理，提取到 /common 目录
 ```
 
 ## 性能优化
@@ -284,6 +346,13 @@ const total = useMemo(() => calculate(data), [data])
 // 函数缓存
 const onClick = useCallback(() => handle(), [handle])
 ```
+
+### 历史记录请求策略
+
+- `src/lib/history.ts` 的 `fetchAaveHistory` 会以 `900` 个区块为一个 chunk（`LOG_BLOCK_LIMIT`），依次请求 `eth_getLogs`，并在同一 chunk 内只发起一次 RPC 调用，从而避免 thirdweb 返回 `-32005 Log response size exceeded`。
+- `decodeAaveLogMeta` 负责在前端过滤出与当前账号相关的事件，再由 `hydrateTimestamps` 批量拉取缺失的区块时间戳并写入 `blockTimestampCache`，最大限度减少 `eth_getBlockByNumber` 次数。
+- `/history` 路由采用 React Query + 客户端分页。可在 `src/pages/History.tsx` 修改 `PAGE_SIZE` 或 `LOG_BLOCK_LIMIT`/`MAX_CHUNKS` 常量以平衡“加载范围”与“请求数量”。
+- 调试建议：在 Network 面板中观察 `history.ts:239` 触发的 `eth_getLogs` 请求，并确认单次响应不会超过 ~6KB；如出现 429，可暂时提高 `staleTime` 或减少 `TARGET_EVENT_COUNT`。
 
 ## 部署
 

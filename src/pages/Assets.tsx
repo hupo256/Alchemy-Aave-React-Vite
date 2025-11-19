@@ -1,5 +1,6 @@
 import { useAccount } from 'wagmi'
 import { formatUnits } from 'viem'
+import { useMemo } from 'react'
 import {
   useEthBalance,
   useUsdcBalance,
@@ -18,6 +19,7 @@ import {
   useAaveUserAccountData,
 } from '@/lib/queries'
 import { RefreshButton } from '@/components/RefreshButton'
+import { getWalletAssetsConfig, getAavePositionsConfig } from '@/common/assetConfigs'
 
 /**
  * Assets Page - 显示用户的钱包余额和 Aave 协议头寸
@@ -108,148 +110,124 @@ export default function AssetsPage() {
     return count
   }
 
-  // 钱包资产配置
-  const walletAssets = [
-    {
-      symbol: 'USDC',
-      name: 'USD Coin',
-      emoji: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-      ),
-      balance: usdc,
-      decimals: 6,
-      bgGradient: 'from-blue-400 to-blue-600',
-      textColor: 'text-blue-700',
-    },
-    {
-      symbol: 'DAI',
-      name: 'Dai Stablecoin',
-      emoji: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 10h6M9 14h6" />
-        </svg>
-      ),
-      balance: dai,
-      decimals: 18,
-      bgGradient: 'from-yellow-400 to-yellow-600',
-      textColor: 'text-yellow-700',
-    },
-    {
-      symbol: 'LINK',
-      name: 'Chainlink',
-      emoji: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
-          />
-        </svg>
-      ),
-      balance: linkBalance,
-      decimals: 18,
-      bgGradient: 'from-indigo-400 to-indigo-600',
-      textColor: 'text-indigo-700',
-    },
-    {
-      symbol: 'ETH',
-      name: 'Ethereum',
-      emoji: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-        </svg>
-      ),
-      balance: ethBalance,
-      decimals: 18,
-      bgGradient: 'from-purple-400 to-purple-600',
-      textColor: 'text-purple-700',
-    },
-  ]
+  // 钱包资产配置（使用统一配置，添加 emoji）
+  const walletAssetsBase = useMemo(
+    () =>
+      getWalletAssetsConfig({
+        usdc,
+        dai,
+        link: linkBalance,
+        eth: ethBalance,
+      }),
+    [usdc, dai, linkBalance, ethBalance]
+  )
 
-  // Aave 头寸配置（所有可能的资产）
-  const aavePositions = [
-    {
-      symbol: 'LINK',
-      aSymbol: 'aLINK',
-      name: 'Supplied LINK',
-      emoji: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
-          />
-        </svg>
-      ),
-      balance: aLinkBalance,
-      decimals: 18,
-      price: 15,
-      bgGradient: 'from-indigo-400 to-indigo-600',
-    },
-    {
-      symbol: 'WETH',
-      aSymbol: 'aWETH',
-      name: 'Supplied WETH',
-      emoji: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
-          />
-        </svg>
-      ),
-      balance: aWethBalance,
-      decimals: 18,
-      price: 2000,
-      bgGradient: 'from-purple-400 to-purple-600',
-    },
-    {
-      symbol: 'DAI',
-      aSymbol: 'aDAI',
-      name: 'Supplied DAI',
-      emoji: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 10h6M9 14h6" />
-        </svg>
-      ),
-      balance: aDaiBalance,
-      decimals: 18,
-      price: 1,
-      bgGradient: 'from-yellow-400 to-yellow-600',
-    },
-    {
-      symbol: 'USDC',
-      aSymbol: 'aUSDC',
-      name: 'Supplied USDC',
-      emoji: (
-        <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-          />
-        </svg>
-      ),
-      balance: aUsdcBalance,
-      decimals: 6,
-      price: 1,
-      bgGradient: 'from-blue-400 to-blue-600',
-    },
-  ]
+  // 为钱包资产添加 emoji（Assets 页面特有的 UI 需求）
+  const walletAssets = useMemo(
+    () =>
+      walletAssetsBase.map((asset) => {
+        const emojiMap: Record<string, JSX.Element> = {
+          USDC: (
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+          ),
+          DAI: (
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 10h6M9 14h6" />
+            </svg>
+          ),
+          LINK: (
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+              />
+            </svg>
+          ),
+          ETH: (
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          ),
+        }
+        return {
+          ...asset,
+          emoji: emojiMap[asset.symbol] || null,
+        }
+      }),
+    [walletAssetsBase]
+  )
+
+  // Aave 头寸配置（使用统一配置，添加 emoji）
+  const aavePositionsBase = useMemo(
+    () =>
+      getAavePositionsConfig({
+        aLink: aLinkBalance,
+        aWeth: aWethBalance,
+        aDai: aDaiBalance,
+        aUsdc: aUsdcBalance,
+      }),
+    [aLinkBalance, aWethBalance, aDaiBalance, aUsdcBalance]
+  )
+
+  // 为 Aave 头寸添加 emoji（Assets 页面特有的 UI 需求）
+  const aavePositions = useMemo(
+    () =>
+      aavePositionsBase.map((position) => {
+        const emojiMap: Record<string, JSX.Element> = {
+          LINK: (
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"
+              />
+            </svg>
+          ),
+          WETH: (
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"
+              />
+            </svg>
+          ),
+          DAI: (
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 10h6M9 14h6" />
+            </svg>
+          ),
+          USDC: (
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+              />
+            </svg>
+          ),
+        }
+        return {
+          ...position,
+          emoji: emojiMap[position.symbol] || null,
+        }
+      }),
+    [aavePositionsBase]
+  )
 
   if (!isConnected) {
     return (
@@ -363,7 +341,7 @@ export default function AssetsPage() {
             const hasBalance = balance > 0
 
             return (
-              <div key={asset.symbol} className="bg-[#1a1f2e] rounded-xl border border-gray-800 p-6 transition-all hover:border-blue-500">
+              <div key={asset.symbol} className="bg-[#1a1f2e] rounded-xl border border-gray-800 p-4 transition-all hover:border-blue-500">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-3">
                     <div
@@ -425,54 +403,21 @@ export default function AssetsPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
           {/* 总供应 */}
           <div className="bg-gradient-to-br from-green-900/40 to-green-800/30 rounded-xl p-5 border border-green-700/50">
-            <div className="flex items-center gap-2 mb-3">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5 text-green-400"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-              </svg>
-              <p className="text-sm text-green-400 font-semibold">总供应价值</p>
-            </div>
+            <p className="text-sm text-green-400 font-semibold">总供应价值</p>
             <p className="text-3xl font-bold text-green-300 mb-1">${calculateAaveValue()}</p>
             <p className="text-xs text-gray-400">{countAaveAssets()} 种资产</p>
           </div>
 
           {/* 总借贷 */}
           <div className="bg-gradient-to-br from-orange-900/40 to-orange-800/30 rounded-xl p-5 border border-orange-700/50">
-            <div className="flex items-center gap-2 mb-3">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5 text-orange-400"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
-              </svg>
-              <p className="text-sm text-orange-400 font-semibold">总借贷</p>
-            </div>
+            <p className="text-sm text-orange-400 font-semibold">总借贷</p>
             <p className="text-3xl font-bold text-orange-300 mb-1">${calculateDebtValue()}</p>
             <p className="text-xs text-gray-400">{countDebtAssets()} 种资产</p>
           </div>
 
           {/* 健康因子 */}
           <div className="bg-gradient-to-br from-blue-900/40 to-blue-800/30 rounded-xl p-5 border border-blue-700/50">
-            <div className="flex items-center gap-2 mb-3">
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="h-5 w-5 text-blue-400"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-              <p className="text-sm text-blue-400 font-semibold">健康因子</p>
-            </div>
+            <p className="text-sm text-blue-400 font-semibold">健康因子</p>
             <p className="text-3xl font-bold text-blue-300 mb-1">
               {userAccountData
                 ? userAccountData.totalDebtBase === 0n

@@ -18,8 +18,11 @@ import { formatUnits } from 'viem'
 import type { UserAccountDataLike } from '@/components/HealthBadge'
 import { HealthBadge } from '@/components/HealthBadge'
 import { getBalance } from '@/lib/balance'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { WETH_ADDRESS } from '@/config/constants'
+import { BalanceGrid } from '@/components/BalanceGridItem'
+import { EOA_BALANCE_ASSETS, AA_BALANCE_ASSETS } from '@/common/balanceGridConfig'
+import type { BalanceAssetType } from '@/common/balanceGridConfig'
 
 export function Account() {
   const { address: eoaAddress, isConnected } = useAccount()
@@ -65,11 +68,6 @@ export function Account() {
     }
   }, [scaAddress])
 
-  const formatBalance = (balance: bigint | null | undefined, decimals: number = 18) => {
-    if (balance == null) return '0.000000'
-    return parseFloat(formatUnits(balance, decimals)).toFixed(6)
-  }
-
   // 健康因子计算
   const healthFactor = userAccountData?.healthFactor ? parseFloat(formatUnits(userAccountData.healthFactor, 18)) : null
 
@@ -82,6 +80,50 @@ export function Account() {
           : null,
       }
     : null
+
+  // 构建 EOA 余额网格数据
+  const eoaBalanceAssets = useMemo(() => {
+    const balanceMap: Record<BalanceAssetType, bigint | null | undefined> = {
+      ETH: eoaEthBalance,
+      WETH: eoaWethBalance,
+      DAI: eoaDaiBalance,
+      USDC: eoaUsdcBalance,
+      LINK: eoaLinkBalance,
+      aWETH: null,
+      aDAI: null,
+      aUSDC: null,
+      aLINK: null,
+    }
+
+    return EOA_BALANCE_ASSETS.map((asset) => ({
+      id: asset.id,
+      label: asset.label,
+      balance: balanceMap[asset.id],
+      decimals: asset.decimals,
+    }))
+  }, [eoaEthBalance, eoaWethBalance, eoaDaiBalance, eoaUsdcBalance, eoaLinkBalance])
+
+  // 构建 AA 余额网格数据
+  const aaBalanceAssets = useMemo(() => {
+    const balanceMap: Record<BalanceAssetType, bigint | null | undefined> = {
+      ETH: aaEthBalance,
+      WETH: aaWethBalance,
+      DAI: aaDaiBalance,
+      USDC: aaUsdcBalance,
+      LINK: aaLinkBalance,
+      aWETH: aWethBalance,
+      aDAI: aDaiBalance,
+      aUSDC: aUsdcBalance,
+      aLINK: aLinkBalance,
+    }
+
+    return AA_BALANCE_ASSETS.map((asset) => ({
+      id: asset.id,
+      label: asset.label,
+      balance: balanceMap[asset.id],
+      decimals: asset.decimals,
+    }))
+  }, [aaEthBalance, aaWethBalance, aaDaiBalance, aaUsdcBalance, aaLinkBalance, aWethBalance, aDaiBalance, aUsdcBalance, aLinkBalance])
 
   // 手动刷新所有余额
   const handleRefreshAll = async () => {
@@ -191,32 +233,7 @@ export function Account() {
             </div>
 
             {/* EOA 余额网格 */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">ETH</div>
-                <div className="text-xl font-bold text-white">{formatBalance(eoaEthBalance, 18)}</div>
-              </div>
-
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">WETH</div>
-                <div className="text-xl font-bold text-white">{formatBalance(eoaWethBalance, 18)}</div>
-              </div>
-
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">DAI</div>
-                <div className="text-xl font-bold text-white">{formatBalance(eoaDaiBalance, 18)}</div>
-              </div>
-
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">USDC</div>
-                <div className="text-xl font-bold text-white">{formatBalance(eoaUsdcBalance, 6)}</div>
-              </div>
-
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">LINK</div>
-                <div className="text-xl font-bold text-white">{formatBalance(eoaLinkBalance, 18)}</div>
-              </div>
-            </div>
+            <BalanceGrid assets={eoaBalanceAssets} columns={2} />
           </div>
 
           {/* AA 账户卡片 */}
@@ -264,52 +281,7 @@ export function Account() {
             </div>
 
             {/* AA 余额网格 */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">ETH</div>
-                <div className="text-xl font-bold text-white">{formatBalance(aaEthBalance, 18)}</div>
-              </div>
-
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">WETH</div>
-                <div className="text-xl font-bold text-white">{formatBalance(aaWethBalance, 18)}</div>
-              </div>
-
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">DAI</div>
-                <div className="text-xl font-bold text-white">{formatBalance(aaDaiBalance, 18)}</div>
-              </div>
-
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">USDC</div>
-                <div className="text-xl font-bold text-white">{formatBalance(aaUsdcBalance, 6)}</div>
-              </div>
-
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">LINK</div>
-                <div className="text-xl font-bold text-white">{formatBalance(aaLinkBalance, 18)}</div>
-              </div>
-
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">aWETH</div>
-                <div className="text-xl font-bold text-white">{formatBalance(aWethBalance, 18)}</div>
-              </div>
-
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">aDAI</div>
-                <div className="text-xl font-bold text-white">{formatBalance(aDaiBalance, 18)}</div>
-              </div>
-
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">aUSDC</div>
-                <div className="text-xl font-bold text-white">{formatBalance(aUsdcBalance, 6)}</div>
-              </div>
-
-              <div className="bg-gray-900/50 rounded-lg p-4 border border-gray-700">
-                <div className="text-xs text-gray-400 mb-1">aLINK</div>
-                <div className="text-xl font-bold text-white">{formatBalance(aLinkBalance, 18)}</div>
-              </div>
-            </div>
+            <BalanceGrid assets={aaBalanceAssets} columns={2} />
           </div>
         </div>
       )}
