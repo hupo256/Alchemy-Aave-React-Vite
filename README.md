@@ -1,6 +1,7 @@
 # Aave AA DApp
 
 一个基于 Account Abstraction (AA) 和 Aave V3 的去中心化应用，支持免 Gas 费的 DeFi 操作。
+技术 stack: React, TypeScript, Vite, TailwindCSS, React Router, Wagmi, Biconomy, Viem, Aave V3, Sepolia Testnet.
 
 ## ✨ 功能特性
 

@@ -240,7 +240,6 @@ export function AaveRepay() {
               disabled={isRepaying}
               colorScheme="green"
               showDebt={true}
-              showDebt={true}
             />
 
             {/* 还款金额输入 */}
