@@ -21,6 +21,7 @@ import { UI } from '@/common/uiText'
 import { etherscanTx } from '@/common/urls'
 import { AssetSelector } from '@/components/AssetSelector'
 import { REPAY_ASSETS, getAssetSelectorConfig } from '@/common/assetConfigs'
+import { saveFailedRecord } from '@/lib/history'
 
 /**
  * AaveRepay - Aave 还款组件
@@ -202,6 +203,17 @@ export function AaveRepay() {
 
       setError(friendlyError)
       addLog(`❌ 错误: ${friendlyError}`)
+
+      // 保存失败的记录到本地存储
+      if (scaAddress) {
+        saveFailedRecord({
+          type: 'repay',
+          asset: selectedToken,
+          amount,
+          error: friendlyError,
+          accountAddress: scaAddress,
+        })
+      }
     } finally {
       setIsRepaying(false)
     }

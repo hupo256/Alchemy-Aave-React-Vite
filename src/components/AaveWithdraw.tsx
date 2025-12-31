@@ -9,6 +9,7 @@ import { AssetSelector } from '@/components/AssetSelector'
 import { UI } from '@/common/uiText'
 import { etherscanTx } from '@/common/urls'
 import { WITHDRAW_ASSETS, getAssetSelectorConfig } from '@/common/assetConfigs'
+import { saveFailedRecord } from '@/lib/history'
 
 export function AaveWithdraw() {
   const { address: eoaAddress, isConnected } = useAccount()
@@ -123,6 +124,17 @@ export function AaveWithdraw() {
 
       setError(friendlyError)
       addLog(`❌ 错误: ${friendlyError}`)
+
+      // 保存失败的记录到本地存储
+      if (scaAddress) {
+        saveFailedRecord({
+          type: 'withdraw',
+          asset: selectedToken,
+          amount,
+          error: friendlyError,
+          accountAddress: scaAddress,
+        })
+      }
     } finally {
       setIsWithdrawing(false)
     }

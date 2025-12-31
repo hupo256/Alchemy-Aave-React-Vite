@@ -10,6 +10,7 @@ import { UI } from '@/common/uiText'
 import { etherscanTx } from '@/common/urls'
 import { DollarIcon, CircleIcon, LinkIcon, LightningIcon } from '@/common/icons'
 import { getDepositBalanceGridAssets } from '@/common/assetConfigs'
+import { saveFailedRecord } from '@/lib/history'
 
 /**
  * 根据 iconName 返回对应的图标组件
@@ -155,6 +156,17 @@ export function AaveDeposit() {
 
       setError(friendlyError)
       addLog(`❌ 错误: ${friendlyError}`)
+
+      // 保存失败的记录到本地存储
+      if (scaAddress) {
+        saveFailedRecord({
+          type: 'deposit',
+          asset: selectedAsset.id === 'ETH' ? 'WETH' : selectedAsset.id,
+          amount,
+          error: friendlyError,
+          accountAddress: scaAddress,
+        })
+      }
     } finally {
       setIsDepositing(false)
     }

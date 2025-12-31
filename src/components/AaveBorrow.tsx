@@ -12,6 +12,7 @@ import { etherscanTx } from '@/common/urls'
 import { AssetSelector } from '@/components/AssetSelector'
 import { getHealthFactorStatus } from '@/lib/health'
 import { BORROW_ASSETS, getAssetSelectorConfig } from '@/common/assetConfigs'
+import { saveFailedRecord } from '@/lib/history'
 
 /**
  * AaveBorrow - Aave 借贷组件
@@ -170,6 +171,17 @@ export function AaveBorrow() {
 
       setError(friendlyError)
       addLog(`❌ 错误: ${friendlyError}`)
+
+      // 保存失败的记录到本地存储
+      if (scaAddress) {
+        saveFailedRecord({
+          type: 'borrow',
+          asset: selectedToken,
+          amount,
+          error: friendlyError,
+          accountAddress: scaAddress,
+        })
+      }
     } finally {
       setIsBorrowing(false)
     }

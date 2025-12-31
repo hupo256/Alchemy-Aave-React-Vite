@@ -25,8 +25,9 @@ export interface ParsedEvent {
   amount: string
   txHash: `0x${string}`
   timestamp: Date
-  status: 'success'
+  status: 'success' | 'pending' | 'failed'
   participants?: Array<`0x${string}`>
+  error?: string // 失败时的错误信息
 }
 
 export const publicClient = createPublicClient({
@@ -209,6 +210,65 @@ function isLogSizeExceededError(err: unknown): boolean {
   return false
 }
 
+// 本地存储失败记录的工具函数
+const FAILED_RECORDS_STORAGE_KEY = 'aave-failed-records'
+
+export interface FailedRecord {
+  id: string
+  type: 'deposit' | 'borrow' | 'repay' | 'withdraw'
+  asset: string
+  amount: string
+  timestamp: number
+  error: string
+  accountAddress: string
+}
+
+export function saveFailedRecord(record: Omit<FailedRecord, 'id' | 'timestamp'>): void {
+  try {
+    const existing = localStorage.getItem(FAILED_RECORDS_STORAGE_KEY)
+    const records: FailedRecord[] = existing ? JSON.parse(existing) : []
+    
+    const newRecord: FailedRecord = {
+      ...record,
+      id: `failed-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      timestamp: Date.now(),
+    }
+    
+    records.push(newRecord)
+    // 只保留最近 100 条失败记录
+    const recentRecords = records.slice(-100)
+    localStorage.setItem(FAILED_RECORDS_STORAGE_KEY, JSON.stringify(recentRecords))
+  } catch (error) {
+    console.error('保存失败记录时出错:', error)
+  }
+}
+
+function getFailedRecords(accountAddress: `0x${string}`): ParsedEvent[] {
+  try {
+    const existing = localStorage.getItem(FAILED_RECORDS_STORAGE_KEY)
+    if (!existing) return []
+    
+    const records: FailedRecord[] = JSON.parse(existing)
+    const accountLower = accountAddress.toLowerCase()
+    
+    return records
+      .filter((r) => r.accountAddress.toLowerCase() === accountLower)
+      .map((r) => ({
+        id: r.id,
+        type: r.type,
+        asset: r.asset,
+        amount: r.amount,
+        txHash: '0x0' as `0x${string}`, // 失败的交易没有 txHash
+        timestamp: new Date(r.timestamp),
+        status: 'failed' as const,
+        error: r.error,
+      }))
+  } catch (error) {
+    console.error('读取失败记录时出错:', error)
+    return []
+  }
+}
+
 export async function fetchAaveHistory(accountAddress: `0x${string}`): Promise<ParsedEvent[]> {
   try {
     // 每个 chunk 最大跨度受 RPC 限制（thirdweb 约 1000 blocks）
@@ -305,10 +365,15 @@ export async function fetchAaveHistory(accountAddress: `0x${string}`): Promise<P
     const events = await hydrateTimestamps(collected)
     console.log('[fetchAaveHistory ] Parsed Events:', events)
 
-    return events.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
+    // 合并链上的成功记录和本地存储的失败记录
+    const failedRecords = getFailedRecords(accountAddress)
+    const allEvents = [...events, ...failedRecords]
+    
+    return allEvents.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime())
   } catch (error) {
     console.error('获取历史记录失败:', error)
-    return []
+    // 即使链上查询失败，也返回本地存储的失败记录
+    return getFailedRecords(accountAddress)
   }
 }
 

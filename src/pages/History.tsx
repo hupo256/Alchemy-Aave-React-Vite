@@ -200,14 +200,18 @@ export default function HistoryPage() {
                       <span className="text-sm font-mono font-semibold text-gray-100">{item.amount}</span>
                     </td>
                     <td className="p-3 py-4 whitespace-nowrap">
-                      <a
-                        href={etherscanTx(item.txHash)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-sm text-blue-400 hover:text-blue-300 hover:underline font-mono"
-                      >
-                        {item.txHash.slice(0, 10)}...{item.txHash.slice(-8)}
-                      </a>
+                      {item.status === 'failed' || item.txHash === '0x0' ? (
+                        <span className="text-sm text-gray-500 font-mono">-</span>
+                      ) : (
+                        <a
+                          href={etherscanTx(item.txHash)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-sm text-blue-400 hover:text-blue-300 hover:underline font-mono"
+                        >
+                          {item.txHash.slice(0, 10)}...{item.txHash.slice(-8)}
+                        </a>
+                      )}
                     </td>
                     <td className="p-3 py-4 whitespace-nowrap">
                       <span className="text-sm text-gray-400">
