@@ -59,6 +59,45 @@ VITE_PIMLICO_API_KEY=your_pimlico_key_here
 
 ---
 
+### `VITE_ALCHEMY_GAS_MANAGER_POLICY_ID`
+
+**Description:** Alchemy Gas Manager Policy ID for sponsoring user gas fees
+
+**Where to get it:**
+
+1. Go to [https://dashboard.alchemy.com/](https://dashboard.alchemy.com/)
+2. Sign up or log in
+3. Navigate to **"Gas Manager"** or **"Account Abstraction"** section
+4. Click **"Create Policy"** or **"New Policy"**
+5. Configure your policy:
+   - **Network**: Select Sepolia Testnet (or your target network)
+   - **Policy Type**: Sponsored
+   - **Budget**: Set daily or total budget (e.g., 0.1 ETH)
+   - **Spend Limit**: Max gas per transaction
+6. Click **"Create Policy"**
+7. Copy the **Policy ID** (format: `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`)
+
+**Example:**
+
+```env
+VITE_ALCHEMY_GAS_MANAGER_POLICY_ID=12345678-abcd-1234-5678-123456789abc
+```
+
+**Used for:**
+
+- Sponsoring gas fees for user transactions
+- Enabling gasless transactions
+- Paymaster functionality
+
+**⚠️ Important:**
+
+- If you see "policy has ended" error, create a new policy
+- Test policies may have expiration dates
+- Check policy status in Alchemy Dashboard regularly
+- See [docs/PAYMASTER_EXPLAINED.md](docs/PAYMASTER_EXPLAINED.md) for detailed setup guide
+
+---
+
 ## Optional Variables
 
 ### `VITE_OWNER_PRIVATE_KEY`
@@ -115,7 +154,8 @@ Edit `.env` and add your keys:
 VITE_ALCHEMY_API_KEY=abc123...
 VITE_PIMLICO_API_KEY=xyz789...
 
-# Optional (for testing only)
+# Optional
+# VITE_ALCHEMY_GAS_MANAGER_POLICY_ID=12345678-abcd-1234-5678-123456789abc
 # VITE_OWNER_PRIVATE_KEY=0x...
 ```
 
@@ -307,8 +347,9 @@ If you have issues with API keys:
 
 ## Quick Reference
 
-| Variable                 | Required | Purpose      | Get From                                                |
-| ------------------------ | -------- | ------------ | ------------------------------------------------------- |
-| `VITE_ALCHEMY_API_KEY`   | ✅ Yes   | RPC Provider | [dashboard.alchemy.com](https://dashboard.alchemy.com/) |
-| `VITE_PIMLICO_API_KEY`   | ✅ Yes   | Bundler      | [dashboard.pimlico.io](https://dashboard.pimlico.io/)   |
-| `VITE_OWNER_PRIVATE_KEY` | ❌ No    | Testing only | Your test wallet                                        |
+| Variable                          | Required | Purpose           | Get From                                                |
+| --------------------------------- | -------- | ----------------- | ------------------------------------------------------- |
+| `VITE_ALCHEMY_API_KEY`            | ✅ Yes   | RPC Provider      | [dashboard.alchemy.com](https://dashboard.alchemy.com/) |
+| `VITE_PIMLICO_API_KEY`            | ✅ Yes   | Bundler           | [dashboard.pimlico.io](https://dashboard.pimlico.io/)   |
+| `VITE_ALCHEMY_GAS_MANAGER_POLICY_ID` | ❌ No  | Paymaster (Gasless) | [dashboard.alchemy.com](https://dashboard.alchemy.com/) → Gas Manager |
+| `VITE_OWNER_PRIVATE_KEY`          | ❌ No    | Testing only      | Your test wallet                                        |

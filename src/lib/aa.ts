@@ -34,7 +34,20 @@ export async function createAASmartAccount(_ownerAddress: Address, ownerPrivateK
     return client
   } catch (error) {
     console.error('创建智能账户客户端失败:', error)
-    throw new Error(`无法创建智能账户: ${error instanceof Error ? error.message : '未知错误'}`)
+    const errorMessage = error instanceof Error ? error.message : String(error)
+
+    // 提供更友好的错误信息
+    if (errorMessage.includes('Policy ID') && errorMessage.includes('not found')) {
+      throw new Error(
+        'Policy ID 未找到。请确保：\n' +
+          '1. Policy ID 与 API Key 属于同一个 Alchemy App\n' +
+          '2. Policy 状态为 Active\n' +
+          '3. Policy 配置的网络与当前网络匹配（Sepolia Testnet）\n' +
+          '详细说明请查看 docs/CREATE_PAYMASTER_POLICY.md'
+      )
+    }
+
+    throw new Error(`无法创建智能账户: ${errorMessage}`)
   }
 }
 
@@ -91,13 +104,85 @@ export async function waitForUserOperation(client: Awaited<ReturnType<typeof cre
 }
 
 /**
+ * 检查是否是 "policy has ended" 错误（策略已结束，不应回退）
+ */
+function isPolicyEndedError(err: unknown): boolean {
+  try {
+    if (!err) return false
+
+    // 检查错误消息中是否包含 "policy has ended"
+    const checkMessage = (msg: string): boolean => {
+      if (!msg) return false
+      const lowerMsg = msg.toLowerCase()
+      return lowerMsg.includes('policy has ended') || lowerMsg.includes('policy ended')
+    }
+
+    // 如果是 Error 实例，检查 message
+    if (err instanceof Error) {
+      if (checkMessage(err.message)) return true
+      // 有时 message 中包含序列化的 JSON
+      try {
+        const parsed = JSON.parse(err.message)
+        if (parsed && typeof parsed === 'object') {
+          const msg = String((parsed as Record<string, unknown>).message || '')
+          if (checkMessage(msg)) return true
+        }
+      } catch {
+        // ignore parsing errors
+      }
+    }
+
+    // 如果是普通对象，检查常见字段
+    if (typeof err === 'object' && err !== null) {
+      const anyErr = err as Record<string, unknown>
+
+      // 检查顶层 message
+      if (typeof anyErr.message === 'string' && checkMessage(anyErr.message)) return true
+
+      // nested response structures (axios / fetch wrapper)
+      if (anyErr.response && typeof anyErr.response === 'object') {
+        const response = anyErr.response as Record<string, unknown>
+
+        if (response.data && typeof response.data === 'object') {
+          const data = response.data as Record<string, unknown>
+          // Alchemy may wrap error under data.error
+          if (data.error && typeof data.error === 'object') {
+            const error = data.error as Record<string, unknown>
+            const emsg = String(error.message || '')
+            if (checkMessage(emsg)) return true
+          }
+          // sometimes message is directly present
+          if (typeof data.message === 'string' && checkMessage(data.message)) return true
+        }
+      }
+
+      // some providers include cause
+      if (anyErr.cause && typeof anyErr.cause === 'object') {
+        const cause = anyErr.cause as Record<string, unknown>
+        if (typeof cause.message === 'string' && checkMessage(cause.message)) return true
+      }
+    }
+  } catch {
+    // ignore parsing errors and fall through
+  }
+
+  return false
+}
+
+/**
  * 发送 UserOperation 并在 Paymaster 策略配额超限时回退到 unsponsored（用户自付 Gas）。
  * 返回最终交易哈希和是否使用了 paymaster。
  */
 // 更稳健地检测 Paymaster 配额/策略错误：
 // - 支持检查标准 JSON-RPC error.code（例如 -32602）
 // - 支持检查可能出现在不同字段中的错误信息
+// - 排除 "policy has ended" 错误（策略已结束不应回退）
 function isPaymasterQuotaError(err: unknown): boolean {
+  // 首先检查是否是 "policy has ended" 错误，如果是则不应回退
+  if (isPolicyEndedError(err)) {
+    return false
+  }
+
   try {
     if (!err) return false
     // 如果是 Error 实例，检查 message
@@ -114,7 +199,15 @@ function isPaymasterQuotaError(err: unknown): boolean {
       // 有时 message 中包含序列化的 JSON
       try {
         const parsed = JSON.parse(msg)
-        if (parsed && typeof parsed === 'object' && (parsed as Record<string, unknown>).code === -32602) return true
+        if (parsed && typeof parsed === 'object') {
+          const parsedMsg = String((parsed as Record<string, unknown>).message || '')
+          // 检查解析后的消息，排除 "policy has ended"
+          if (parsedMsg.toLowerCase().includes('policy has ended')) return false
+          if ((parsed as Record<string, unknown>).code === -32602) {
+            // 只有当不是 "policy has ended" 时才返回 true
+            return !parsedMsg.toLowerCase().includes('policy has ended')
+          }
+        }
       } catch {
         // ignore parsing errors
       }
@@ -123,8 +216,16 @@ function isPaymasterQuotaError(err: unknown): boolean {
     // 如果是普通对象，检查常见字段
     if (typeof err === 'object' && err !== null) {
       const anyErr = err as Record<string, unknown>
+
+      // 检查消息字段，排除 "policy has ended"
+      const msg = String(anyErr.message || '')
+      if (msg.toLowerCase().includes('policy has ended')) return false
+
       // JSON-RPC top-level code
-      if (typeof anyErr.code === 'number' && anyErr.code === -32602) return true
+      // 只有当不是 "policy has ended" 时才认为是配额错误
+      if (typeof anyErr.code === 'number' && anyErr.code === -32602) {
+        return !msg.toLowerCase().includes('policy has ended')
+      }
       // some providers return numeric HTTP status on the error object
       if (typeof anyErr.status === 'number' && anyErr.status === 429) return true
       // nested response structures (axios / fetch wrapper)
@@ -138,8 +239,12 @@ function isPaymasterQuotaError(err: unknown): boolean {
           // Alchemy may wrap error under data.error
           if (data.error && typeof data.error === 'object') {
             const error = data.error as Record<string, unknown>
-            if (typeof error.code === 'number' && error.code === -32602) return true
             const emsg = String(error.message || '')
+            // 排除 "policy has ended"
+            if (emsg.toLowerCase().includes('policy has ended')) return false
+            if (typeof error.code === 'number' && error.code === -32602) {
+              return !emsg.toLowerCase().includes('policy has ended')
+            }
             if (emsg.includes('Policy') && emsg.includes('exceeded')) return true
             if (emsg.toLowerCase().includes('quota')) return true
             if (emsg.toLowerCase().includes('rate limit')) return true
@@ -149,6 +254,7 @@ function isPaymasterQuotaError(err: unknown): boolean {
           // sometimes message is directly present
           if (typeof data.message === 'string') {
             const m = data.message
+            if (m.toLowerCase().includes('policy has ended')) return false
             if (m.includes('Policy') && m.includes('exceeded')) return true
             if (m.toLowerCase().includes('quota')) return true
             if (m.toLowerCase().includes('rate limit')) return true
@@ -161,15 +267,16 @@ function isPaymasterQuotaError(err: unknown): boolean {
       // some providers include cause
       if (anyErr.cause && typeof anyErr.cause === 'object') {
         const cause = anyErr.cause as Record<string, unknown>
-        if (typeof cause.code === 'number' && cause.code === -32602) return true
-        if (typeof cause.message === 'string') {
-          const cm = cause.message
-          if (cm.includes('Policy') && cm.includes('exceeded')) return true
-          if (cm.toLowerCase().includes('quota')) return true
-          if (cm.toLowerCase().includes('rate limit')) return true
-          if (cm.toLowerCase().includes('too many requests')) return true
-          if (cm.includes('429')) return true
+        const cm = String(cause.message || '')
+        if (cm.toLowerCase().includes('policy has ended')) return false
+        if (typeof cause.code === 'number' && cause.code === -32602) {
+          return !cm.toLowerCase().includes('policy has ended')
         }
+        if (cm.includes('Policy') && cm.includes('exceeded')) return true
+        if (cm.toLowerCase().includes('quota')) return true
+        if (cm.toLowerCase().includes('rate limit')) return true
+        if (cm.toLowerCase().includes('too many requests')) return true
+        if (cm.includes('429')) return true
       }
     }
   } catch {
@@ -225,12 +332,44 @@ export async function sendUserOperationWithFallback(
           if (typeof anyErr.code !== 'undefined') errObj.code = anyErr.code
           if (typeof anyErr.status !== 'undefined') errObj.status = anyErr.status
         }
-        onTelemetry?.({ event: 'error', ts: ts(), ...errObj, isPaymasterQuota: isPaymasterQuotaError(paymasterError) })
+        onTelemetry?.({
+          event: 'error',
+          ts: ts(),
+          ...errObj,
+          isPaymasterQuota: isPaymasterQuotaError(paymasterError),
+          isPolicyEnded: isPolicyEndedError(paymasterError),
+        })
       } catch {
         /* ignore telemetry errors */
       }
     } catch {
       // ignore logging errors
+    }
+
+    // 如果是 "policy has ended" 错误，直接抛出，不回退
+    if (isPolicyEndedError(paymasterError)) {
+      onLog?.(`${ts()} - ❌ Paymaster 策略已结束，无法使用免费 Gas 功能`)
+      throw new Error('Paymaster 策略已结束，无法使用免费 Gas 功能。请稍后重试或使用其他支付方式。')
+    }
+
+    // 如果是 "Policy ID not found" 错误，提供详细的解决建议
+    const errorMessage = String((paymasterError as Error)?.message ?? paymasterError)
+    if (errorMessage.includes('Policy ID') && errorMessage.includes('not found')) {
+      onLog?.(`${ts()} - ❌ Policy ID 未找到`)
+      throw new Error(
+        'Policy ID 未找到。\n' +
+          '请确保：\n' +
+          '1. Policy ID 与 API Key 属于同一个 Alchemy App\n' +
+          '2. Policy 状态为 Active（在 Alchemy Dashboard 中检查）\n' +
+          '3. Policy 配置的网络为 Sepolia Testnet\n' +
+          '\n' +
+          '解决方法：\n' +
+          '- 在 Alchemy Dashboard 中找到当前 API Key 所属的 App\n' +
+          '- 在该 App 的 "Gas Manager" 下创建新 Policy\n' +
+          '- 或使用 Policy 所属 App 的 API Key\n' +
+          '\n' +
+          '详细说明请查看 docs/CREATE_PAYMASTER_POLICY.md'
+      )
     }
 
     if (isPaymasterQuotaError(paymasterError)) {

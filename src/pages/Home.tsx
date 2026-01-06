@@ -169,12 +169,12 @@ export function Home() {
           <div className="text-3xl font-bold mb-2">$2M+</div>
           <div className="text-sm opacity-90">总充值金额</div>
         </div>
-        <div className=" bg-gradient-to-br from-purple-600 to-purple-700 rounded-lg p-6 text-white border border-purple-500/30">
+        <div className="bg-gradient-to-br from-purple-600 to-purple-700 rounded-lg p-6 text-white border border-purple-500/30">
           <div className="text-3xl font-bold mb-2">99.9%</div>
           <div className="text-sm opacity-90">成功率</div>
         </div>
 
-        <div className=" animate-pulse w-auto rounded h-20 bg-gray-400" />
+        <div className="animate-pulse w-auto rounded h-20 bg-gray-400" />
       </div>
     </div>
   )

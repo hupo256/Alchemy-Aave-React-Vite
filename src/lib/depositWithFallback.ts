@@ -95,6 +95,16 @@ export async function depositWithFallback(options: DepositOptions): Promise<Depo
     } catch (depositError) {
       const errorMessage = depositError instanceof Error ? depositError.message : String(depositError)
 
+      // 检查是否是 "policy has ended" 错误（策略已结束，不应回退）
+      const isPolicyEndedError =
+        errorMessage.toLowerCase().includes('policy has ended') ||
+        errorMessage.toLowerCase().includes('policy ended')
+
+      if (isPolicyEndedError) {
+        // 如果是策略已结束错误，直接抛出，不回退
+        throw depositError
+      }
+
       // 检查是否是 Supply Cap 错误
       const isSupplyCapError =
         errorMessage.includes('Details: 51') ||

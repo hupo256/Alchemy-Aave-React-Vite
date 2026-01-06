@@ -6,9 +6,20 @@ Alchemy Paymaster (Gas Manager) 允许应用为用户支付 Gas 费用，实现�
 
 ## 当前配置
 
-- **Policy ID**: `6ec1e10e-c4ce-456c-9124-33347f4f22db`
+- **Policy ID**: `6ec1e10e-c4ce-456c-9124-33347f4f22db` (⚠️ 已结束)
 - **网络**: Sepolia Testnet
 - **配置位置**: `.env` 文件中的 `VITE_ALCHEMY_GAS_MANAGER_POLICY_ID`
+
+## ⚠️ Paymaster 策略已结束是什么意思？
+
+**"Policy has ended"** 表示您的 Alchemy Gas Manager 策略已经过期或被手动结束。可能的原因：
+
+1. **策略设置了结束时间** - 策略在创建时设置了有效期，时间到了自动结束
+2. **Gas 预算耗尽** - 策略的 Gas 预算已用完
+3. **手动结束** - 在 Alchemy Dashboard 中手动禁用了策略
+4. **测试策略过期** - 测试环境的策略通常有较短的有效期
+
+**解决方案：创建一个新的策略！**
 
 ## 工作流程
 
@@ -131,6 +142,107 @@ require(
 );
 ```
 
+## 🔧 如何创建新的 Paymaster 策略
+
+### 步骤 1: 登录 Alchemy Dashboard
+
+1. 访问 [https://dashboard.alchemy.com/](https://dashboard.alchemy.com/)
+2. 登录您的账户
+
+### 步骤 2: 进入 Gas Manager
+
+1. 在左侧菜单中找到 **"Gas Manager"** 或 **"Account Abstraction"**
+2. 点击进入 Gas Manager 页面
+
+### 步骤 3: 创建新策略
+
+1. 点击 **"Create Policy"** 或 **"New Policy"** 按钮
+2. 填写策略信息：
+
+   **基本信息：**
+   - **Policy Name**: 例如 "Aave DApp Sepolia Test"
+   - **Network**: 选择 **Sepolia Testnet**
+   - **Policy Type**: 选择 **"Sponsored"** (赞助模式)
+
+   **Gas 预算设置：**
+   - **Budget Type**: 
+     - **Daily Budget** (每日预算) - 推荐用于测试
+     - **Total Budget** (总预算) - 一次性预算
+   - **Budget Amount**: 设置预算金额（例如：0.1 ETH）
+   - **Spend Limit**: 单笔交易的最大 Gas 费用
+
+   **策略规则（可选）：**
+   - **Whitelist Contracts**: 可以限制只赞助特定合约的交易
+     - 例如：只允许 Aave Pool 合约 `0x6Ae43d3271ff6888e7Fc43Fd7321a503ff738951`
+   - **Max Transactions per User**: 限制每个用户每天的交易次数
+   - **Max Transactions per Day**: 限制策略每天的总交易数
+
+### 步骤 4: 保存并获取 Policy ID
+
+1. 点击 **"Create Policy"** 或 **"Save"**
+2. 创建成功后，您会看到一个 **Policy ID**（格式类似：`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`）
+3. **复制这个 Policy ID**
+
+### 步骤 5: 更新项目配置
+
+1. 打开项目根目录的 `.env` 文件
+2. 更新或添加以下配置：
+
+```env
+VITE_ALCHEMY_GAS_MANAGER_POLICY_ID=你的新策略ID
+```
+
+例如：
+```env
+VITE_ALCHEMY_GAS_MANAGER_POLICY_ID=12345678-abcd-1234-5678-123456789abc
+```
+
+3. **重启开发服务器**（重要！）
+
+```bash
+# 停止当前服务器 (Ctrl+C)
+pnpm dev
+```
+
+### 步骤 6: 验证配置
+
+1. 启动应用后，尝试进行一次充值操作
+2. 检查浏览器控制台，应该不再出现 "policy has ended" 错误
+3. 如果成功，交易应该可以正常执行
+
+## 📋 推荐的策略配置（测试环境）
+
+### 最小配置（快速测试）
+
+```yaml
+Policy Name: Aave Test Policy
+Network: Sepolia Testnet
+Policy Type: Sponsored
+Budget Type: Daily Budget
+Budget Amount: 0.01 ETH
+Spend Limit: 0.001 ETH per transaction
+Max Transactions per User: 100
+Max Transactions per Day: 1000
+```
+
+### 完整配置（生产环境）
+
+```yaml
+Policy Name: Aave Production Policy
+Network: Sepolia Testnet (或 Mainnet)
+Policy Type: Sponsored
+Budget Type: Daily Budget
+Budget Amount: 1 ETH
+Spend Limit: 0.01 ETH per transaction
+Whitelist Contracts:
+  - 0x6Ae43d3271ff6888e7Fc43Fd7321a503ff738951 (Aave Pool)
+  - 0x94a9D9AC8a22534E3FaCa9F4e7F2E2cf85d5e4c8 (USDC)
+  - 0xFF34B3d4Aee8ddCd6F9AFFFB6Fe49bD371b8a357 (DAI)
+  - 0xf8Fb3713D459D7C1018BD0A49D19b4C44290EBE5 (LINK)
+Max Transactions per User: 50
+Max Transactions per Day: 5000
+```
+
 ## 调试 Paymaster
 
 ### 1. 检查 Policy 状态
@@ -143,9 +255,10 @@ https://dashboard.alchemy.com/gas-manager/policy/{policyId}
 
 检查：
 
-- Policy 是否启用
-- Gas 预算是否充足
-- 支出历史记录
+- ✅ Policy 是否启用（Status: Active）
+- ✅ Gas 预算是否充足（Budget Remaining）
+- ✅ 支出历史记录（Spending History）
+- ⚠️ 如果显示 "Ended" 或 "Inactive"，需要创建新策略
 
 ### 2. 查看交易日志
 

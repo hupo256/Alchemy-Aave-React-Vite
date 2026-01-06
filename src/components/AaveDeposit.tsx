@@ -148,6 +148,8 @@ export function AaveDeposit() {
         friendlyError = `充值失败：${selectedToken} 的 Supply Cap（供给上限）已满。系统已尝试自动切换到 WETH，但失败了。`
       } else if (errorMessage.includes('"message":"51"')) {
         friendlyError = `充值失败：Paymaster 检测到 ${selectedToken} Supply Cap 已满。系统已尝试自动切换到 WETH，但失败了。`
+      } else if (errorMessage.includes('policy has ended') || errorMessage.includes('policy has ended')) {
+        friendlyError = '充值失败：Paymaster 策略已结束，无法使用免费 Gas 功能。请稍后重试或使用其他支付方式。'
       } else if (errorMessage.includes('execution reverted')) {
         friendlyError = '交易执行失败：可能是余额不足或合约限制。'
       } else if (errorMessage.includes('User rejected')) {
